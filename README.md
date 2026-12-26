@@ -4,9 +4,9 @@
 
 ![物流纪元 (Transitera) 项目封面](assets/brand/cover.jpg)
 
-> `main` 分支仅维护 4.x，3.9.9 保留在 `Legacy` 分支。升级旧存档前请先保留原档，仅在相同 Minecraft 与加载器版本的副本上迁移。机电纪元 4.0.0 首次打开 3.2.5 或 3.9.9 世界时会[自动备份并迁移](https://github.com/spectrum527/Machinera/blob/v4.0.0/tools/migration/README.md)，4.x 世界无法降级。
+> `main` 分支仅维护 4.x，3.9.9 保留在 `Legacy` 分支。升级旧存档前请先保留原档，仅在相同 Minecraft 与加载器版本的副本上迁移。机电纪元 4.0.0 首次打开 3.2.5 或 3.9.9 世界时会[自动备份并迁移](https://github.com/Alexme9125/Machinera/blob/v4.0.0/tools/migration/README.md)，4.x 世界无法降级。
 
-物流纪元（Transitera，Mod ID：`trera`）是 [机电纪元 (Machinera)](https://github.com/spectrum527/Machinera) 的远程货运与电力转运扩展模组，属于纪元（Era）科技模组生态。模组提供跨未加载区块运行的电动智能运输船、货运无人机与能源运输基站，以及由通讯基站与操作终端组成的同维度远程调度系统。
+物流纪元（Transitera，Mod ID：`trera`）是 [机电纪元 (Machinera)](https://github.com/Alexme9125/Machinera) 的远程货运与电力转运扩展模组，属于纪元（Era）科技模组生态。模组提供跨未加载区块运行的电动智能运输船、货运无人机与能源运输基站，以及由通讯基站与操作终端组成的同维度远程调度系统。
 
 ## 游戏画廊
 
@@ -33,15 +33,15 @@
 
 下列发行说明、校验文件与安装包仅适用于 `Legacy`（3.x）分支，不可与 4.x 混用。
 
-[v3.9.9 发行说明](https://github.com/spectrum527/Transitera/releases/tag/v3.9.9) · [SHA-256 校验](https://github.com/spectrum527/Transitera/releases/download/v3.9.9/SHA256SUMS.txt)
+[v3.9.9 发行说明](https://github.com/Alexme9125/Transitera/releases/tag/v3.9.9) · [SHA-256 校验](https://github.com/Alexme9125/Transitera/releases/download/v3.9.9/SHA256SUMS.txt)
 
 | Minecraft | 加载器 | Java | Legacy 3.9.9 |
 | --- | --- | ---: | --- |
-| 1.19.2 | Forge 43.5.0 | 17 | [Forge 1.19.2 JAR](https://github.com/spectrum527/Transitera/releases/download/v3.9.9/trera-forge-1.19.2-3.9.9.jar) |
-| 1.20.1 | Forge 47.4.28 | 17 | [Forge 1.20.1 JAR](https://github.com/spectrum527/Transitera/releases/download/v3.9.9/trera-forge-1.20.1-3.9.9.jar) |
-| 1.21.1 | NeoForge 21.1.265 | 21 | [NeoForge 1.21.1 JAR](https://github.com/spectrum527/Transitera/releases/download/v3.9.9/trera-neoforge-1.21.1-3.9.9.jar) |
-| 26.1.2 | NeoForge 26.1.2.128 | 25 | [NeoForge 26.1.2 JAR](https://github.com/spectrum527/Transitera/releases/download/v3.9.9/trera-neoforge-26.1.2-3.9.9.jar) |
-| 26.2 | NeoForge 26.2.0.95 | 25 | [NeoForge 26.2 JAR](https://github.com/spectrum527/Transitera/releases/download/v3.9.9/trera-neoforge-26.2-3.9.9.jar) |
+| 1.19.2 | Forge 43.5.0 | 17 | [Forge 1.19.2 JAR](https://github.com/Alexme9125/Transitera/releases/download/v3.9.9/trera-forge-1.19.2-3.9.9.jar) |
+| 1.20.1 | Forge 47.4.28 | 17 | [Forge 1.20.1 JAR](https://github.com/Alexme9125/Transitera/releases/download/v3.9.9/trera-forge-1.20.1-3.9.9.jar) |
+| 1.21.1 | NeoForge 21.1.265 | 21 | [NeoForge 1.21.1 JAR](https://github.com/Alexme9125/Transitera/releases/download/v3.9.9/trera-neoforge-1.21.1-3.9.9.jar) |
+| 26.1.2 | NeoForge 26.1.2.128 | 25 | [NeoForge 26.1.2 JAR](https://github.com/Alexme9125/Transitera/releases/download/v3.9.9/trera-neoforge-26.1.2-3.9.9.jar) |
+| 26.2 | NeoForge 26.2.0.95 | 25 | [NeoForge 26.2 JAR](https://github.com/Alexme9125/Transitera/releases/download/v3.9.9/trera-neoforge-26.2-3.9.9.jar) |
 
 ## 核心内容
 

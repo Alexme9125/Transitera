@@ -4,9 +4,9 @@
 
 ![Transitera (物流纪元) project cover](assets/brand/cover.jpg)
 
-> `main` tracks 4.x, and `Legacy` retains 3.9.9. Keep your original world and upgrade only a copy on the same Minecraft and loader versions. Machinera 4.0.0 [backs up and migrates the copy](https://github.com/spectrum527/Machinera/blob/v4.0.0/tools/migration/README.md) on first opening a 3.2.5 or 3.9.9 save, and 4.x worlds cannot be downgraded.
+> `main` tracks 4.x, and `Legacy` retains 3.9.9. Keep your original world and upgrade only a copy on the same Minecraft and loader versions. Machinera 4.0.0 [backs up and migrates the copy](https://github.com/Alexme9125/Machinera/blob/v4.0.0/tools/migration/README.md) on first opening a 3.2.5 or 3.9.9 save, and 4.x worlds cannot be downgraded.
 
-Transitera (`trera`) is a long-range freight and battery-transport addon for [Machinera](https://github.com/spectrum527/Machinera) in the Era tech mod ecosystem. It adds electric cargo boats, transport drones, and battery energy stations that keep operating across unloaded chunks, paired with a Communication Base Station and Operation Terminal for remote scheduling within the same dimension.
+Transitera (`trera`) is a long-range freight and battery-transport addon for [Machinera](https://github.com/Alexme9125/Machinera) in the Era tech mod ecosystem. It adds electric cargo boats, transport drones, and battery energy stations that keep operating across unloaded chunks, paired with a Communication Base Station and Operation Terminal for remote scheduling within the same dimension.
 
 ## Gallery
 
@@ -37,15 +37,15 @@ Transitera 4.x requires Machinera `[4.0.0,5.0.0)` on the same Minecraft version 
 
 The release notes, checksums, and downloads below apply only to the `Legacy` (3.x) branch and cannot be mixed with 4.x builds.
 
-[v3.9.9 release notes](https://github.com/spectrum527/Transitera/releases/tag/v3.9.9) · [SHA-256 checksums](https://github.com/spectrum527/Transitera/releases/download/v3.9.9/SHA256SUMS.txt)
+[v3.9.9 release notes](https://github.com/Alexme9125/Transitera/releases/tag/v3.9.9) · [SHA-256 checksums](https://github.com/Alexme9125/Transitera/releases/download/v3.9.9/SHA256SUMS.txt)
 
 | Minecraft | Loader | Java | Legacy 3.9.9 |
 | --- | --- | ---: | --- |
-| 1.19.2 | Forge 43.5.0 | 17 | [Forge 1.19.2 JAR](https://github.com/spectrum527/Transitera/releases/download/v3.9.9/trera-forge-1.19.2-3.9.9.jar) |
-| 1.20.1 | Forge 47.4.28 | 17 | [Forge 1.20.1 JAR](https://github.com/spectrum527/Transitera/releases/download/v3.9.9/trera-forge-1.20.1-3.9.9.jar) |
-| 1.21.1 | NeoForge 21.1.265 | 21 | [NeoForge 1.21.1 JAR](https://github.com/spectrum527/Transitera/releases/download/v3.9.9/trera-neoforge-1.21.1-3.9.9.jar) |
-| 26.1.2 | NeoForge 26.1.2.128 | 25 | [NeoForge 26.1.2 JAR](https://github.com/spectrum527/Transitera/releases/download/v3.9.9/trera-neoforge-26.1.2-3.9.9.jar) |
-| 26.2 | NeoForge 26.2.0.95 | 25 | [NeoForge 26.2 JAR](https://github.com/spectrum527/Transitera/releases/download/v3.9.9/trera-neoforge-26.2-3.9.9.jar) |
+| 1.19.2 | Forge 43.5.0 | 17 | [Forge 1.19.2 JAR](https://github.com/Alexme9125/Transitera/releases/download/v3.9.9/trera-forge-1.19.2-3.9.9.jar) |
+| 1.20.1 | Forge 47.4.28 | 17 | [Forge 1.20.1 JAR](https://github.com/Alexme9125/Transitera/releases/download/v3.9.9/trera-forge-1.20.1-3.9.9.jar) |
+| 1.21.1 | NeoForge 21.1.265 | 21 | [NeoForge 1.21.1 JAR](https://github.com/Alexme9125/Transitera/releases/download/v3.9.9/trera-neoforge-1.21.1-3.9.9.jar) |
+| 26.1.2 | NeoForge 26.1.2.128 | 25 | [NeoForge 26.1.2 JAR](https://github.com/Alexme9125/Transitera/releases/download/v3.9.9/trera-neoforge-26.1.2-3.9.9.jar) |
+| 26.2 | NeoForge 26.2.0.95 | 25 | [NeoForge 26.2 JAR](https://github.com/Alexme9125/Transitera/releases/download/v3.9.9/trera-neoforge-26.2-3.9.9.jar) |
 
 ## Core features
 
