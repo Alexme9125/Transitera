@@ -28,6 +28,7 @@ import com.transitera.trera.forge.util.TreraCoords;
 import com.transitera.trera.forge.world.LogisticsLevelManager;
 import com.transitera.trera.world.BatteryBays;
 import com.transitera.trera.world.DroneLinks;
+import com.transitera.trera.world.StationAutomation;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
@@ -68,7 +69,34 @@ import net.minecraftforge.items.wrapper.SidedInvWrapper;
  * payment, station naming/targeting, and GUI sync packet construction.
  */
 public abstract class AbstractLogisticsStationBlockEntity extends BlockEntity
-        implements MenuProvider, WorldlyContainer, RemoteStationTarget {
+        implements MenuProvider, WorldlyContainer, RemoteStationTarget, StationAutomation.Station {
+    protected final StationAutomation automation = new StationAutomation(this);
+
+    public final StationAutomation automation() {
+        return automation;
+    }
+
+    @Override
+    public boolean matchesCargo(ItemStack a, ItemStack b) {
+        return ItemStack.isSameItemSameTags(a, b);
+    }
+
+    @Override
+    public List<ItemStack> deliverGoods(ServerLevel level, List<ItemStack> cargo) {
+        return unloadIncomingCargo(level, cargo);
+    }
+
+    @Override
+    public List<ItemStack> collectGoods(ServerLevel level, int slots) {
+        if (slots <= 0) return List.of();
+        net.minecraft.world.SimpleContainer hold = new net.minecraft.world.SimpleContainer(slots);
+        loadOutgoingCargoInto(level, hold, slots);
+        List<ItemStack> cargo = new ArrayList<>();
+        for (int i = 0; i < slots; i++) {
+            if (!hold.getItem(i).isEmpty()) cargo.add(hold.getItem(i));
+        }
+        return cargo;
+    }
 
     public static final int OUTBOUND_START = LogisticsConstants.STATION_OUTBOUND_START; // 0
     public static final int OUTBOUND_COUNT = LogisticsConstants.STATION_OUTBOUND_SLOTS; // 27
@@ -300,14 +328,14 @@ public abstract class AbstractLogisticsStationBlockEntity extends BlockEntity
         }
 
         boolean rawRedstone = level.hasNeighborSignal(this.worldPosition);
-        boolean triggered = this.upgrades.isRedstoneTriggered(rawRedstone);
+        boolean triggered = automation.redstone() && this.upgrades.isRedstoneTriggered(rawRedstone);
         if (triggered && !this.wasRedstoneTriggered) {
             // Rising edge triggers dispatch immediately even for 1-tick pulses
             this.dispatchCooldown = 0;
         }
         this.wasRedstoneTriggered = triggered;
 
-        tickPower(level, triggered);
+        tickPower(level, triggered || automation.scheduled());
         tickStation(level, gameTime, triggered);
     }
 
@@ -317,7 +345,7 @@ public abstract class AbstractLogisticsStationBlockEntity extends BlockEntity
      */
     public void onNeighborRedstoneChanged(ServerLevel level) {
         refreshUpgradesIfNeeded();
-        boolean triggered = this.upgrades.isRedstoneTriggered(level.hasNeighborSignal(this.worldPosition));
+        boolean triggered = automation.redstone() && this.upgrades.isRedstoneTriggered(level.hasNeighborSignal(this.worldPosition));
         if (triggered && !this.wasRedstoneTriggered) {
             this.wasRedstoneTriggered = true;
             this.dispatchCooldown = 0;
@@ -767,6 +795,7 @@ public abstract class AbstractLogisticsStationBlockEntity extends BlockEntity
         targetDimension = nextDimension;
         this.targetPos = next;
         if (changed) {
+            automation.reset();
             onTargetChanged();
         }
         this.statusKey = this.targetPos == null
@@ -1059,6 +1088,9 @@ public abstract class AbstractLogisticsStationBlockEntity extends BlockEntity
         tag.putInt("LayoutVersion", LAYOUT_VERSION);
         ContainerHelper.saveAllItems(tag, this.items);
         tag.putLong("fe", storedFe);
+        tag.putString("dispatchRules", automation.rules().encode());
+        tag.putString("dispatchTimers", automation.timers());
+        tag.putString("dispatchRefill", automation.pendingStock());
         tag.putString("StationName", this.stationName);
         tag.putBoolean("AutoReturn", this.autoReturn);
         tag.putInt("EnergyPriority", this.energyPriority.ordinal());
@@ -1084,6 +1116,8 @@ public abstract class AbstractLogisticsStationBlockEntity extends BlockEntity
             migrateLegacyInventory(tag);
         }
         this.storedFe = Math.max(0L, tag.getLong("fe"));
+        automation.restore(tag.getString("dispatchRules"), tag.getString("dispatchTimers"),
+                tag.getString("dispatchRefill"));
         this.stationName = tag.getString("StationName");
         this.autoReturn = tag.getBoolean("AutoReturn");
         this.energyPriority = EnergyPriority.fromOrdinal(tag.getInt("EnergyPriority"));

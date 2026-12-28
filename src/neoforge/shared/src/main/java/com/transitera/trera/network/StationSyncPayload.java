@@ -31,6 +31,9 @@ public record StationSyncPayload(
         int readyVehicleCount,
         int rfRange,
         String targetDimension,
+        String dispatchRules,
+        int dispatchProgress,
+        int dispatchSeconds,
         List<TargetInfo> targets
 ) implements CustomPacketPayload {
 
@@ -66,6 +69,9 @@ public record StationSyncPayload(
                         buf.writeVarInt(p.readyVehicleCount);
                         buf.writeVarInt(p.rfRange);
                         buf.writeUtf(p.targetDimension, 256);
+                        buf.writeUtf(p.dispatchRules, 64);
+                        buf.writeVarInt(p.dispatchProgress);
+                        buf.writeVarInt(p.dispatchSeconds);
                         int count = Math.min(p.targets.size(), 256);
                         buf.writeVarInt(count);
                         for (int i = 0; i < count; i++) {
@@ -95,6 +101,9 @@ public record StationSyncPayload(
                         int readyVehicleCount = buf.readVarInt();
                         int rfRange = buf.readVarInt();
                         String targetDimension = buf.readUtf(256);
+                        String rules = buf.readUtf(64);
+                        int progress = buf.readVarInt();
+                        int seconds = buf.readVarInt();
                         int count = Math.min(Math.max(0, buf.readVarInt()), 256);
                         List<TargetInfo> targets = new ArrayList<>(count);
                         for (int i = 0; i < count; i++) {
@@ -110,7 +119,8 @@ public record StationSyncPayload(
                         return new StationSyncPayload(
                                 stationPos, name, storedFe, maxFe, tier, inputLimit,
                                 autoReturn, priorityOrd, hasTarget, targetPos, statusKey,
-                                chunkLoaderActive, vehicleReady, readyVehicleCount, rfRange, targetDimension, List.copyOf(targets)
+                                chunkLoaderActive, vehicleReady, readyVehicleCount, rfRange, targetDimension,
+                                rules, progress, seconds, List.copyOf(targets)
                         );
                     }
             );

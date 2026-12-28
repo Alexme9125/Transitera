@@ -569,6 +569,36 @@ public final class Suite9RemoteTerminal {
 
         // 4. Remote Control Actions at 0 FE + 100 FE Dispatch Energy Deduction
         OperationTerminalItem.setStoredFe(player.getInventory().getItem(0), 0L);
+        var previousMenu = player.containerMenu;
+        String schedule = "1,RESTOCK,16,5,60,10,8,48,CARGO";
+        player.containerMenu = remoteCargoMenu;
+        try {
+            checks.check("s9.remote.rules_at_zero_fe",
+                    remoteCargoMenu.configureSchedule(player, cargoOrigin, schedule)
+                            && !remoteCargoMenu.configureSchedule(player, smartPort, schedule)
+                            && !remoteCargoMenu.configureSchedule(player, cargoOrigin, "1,ANY,-1")
+                            && cargoOrigin.buildSyncPayload(level).dispatchRules().equals(schedule)
+                            && cargoOrigin.isAutoReturn(), "server menu and synced settings");
+            remoteCargoMenu.configureSchedule(player, cargoOrigin, "1,REDSTONE,64,5,60,1,64,256,NONE");
+            player.containerMenu = remotePortMenu;
+            checks.check("s9.remote.port_rules",
+                    !remoteCargoMenu.configureSchedule(player, cargoOrigin, schedule)
+                            && remotePortMenu.configureSchedule(player, smartPort, "1,QUIET,64,3,20,1,64,256,NONE")
+                            && smartPort.buildSyncPayload(level).dispatchRules().startsWith("1,QUIET,"), "stale menu rejected");
+            remotePortMenu.configureSchedule(player, smartPort, "1,REDSTONE,64,5,60,1,64,256,NONE");
+            var energy = EnergyStationChecks.place(level, COMM_MAIN.south());
+            var energyMenu = new CargoStationMenu(403, player.getInventory(), energy, COMM_MAIN, terminalId);
+            player.containerMenu = energyMenu;
+            checks.check("s9.remote.energy_schedule",
+                    energyMenu.energyStation() && energyMenu.isRemoteMode()
+                            && energyMenu.configureSchedule(player, energy, "1,RESTOCK,12,5,60,1,20,80,WAIT_EMPTY")
+                            && !energyMenu.configureSchedule(player, energy, "1,RESTOCK,12,5,60,1,20,101,EMPTY")
+                            && energy.automation().rules().high() == 80 && energy.isAutoReturn()
+                            && !energyMenu.getSlot(0).mayPickup(player), "remote battery controls");
+            level.setBlockAndUpdate(COMM_MAIN.south(), Blocks.AIR.defaultBlockState());
+        } finally {
+            player.containerMenu = previousMenu;
+        }
         cargoOrigin.setStationName("S9-RemoteRenamed");
         cargoOrigin.setAutoReturn(true);
         cargoOrigin.setAutoReturn(false);

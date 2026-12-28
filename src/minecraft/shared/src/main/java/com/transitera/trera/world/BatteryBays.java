@@ -26,6 +26,19 @@ public final class BatteryBays {
 
     private long returnThrough = Long.MIN_VALUE;
     private boolean savingForDeparture;
+    private long reserveTick = Long.MIN_VALUE;
+    private long reservedFe;
+
+    /** Keep the fare, but allow the grid to consume the rest so that cells can finish discharging. */
+    public void reserveFare(long now, long fare) {
+        if (reserveTick != now) reservedFe = 0;
+        reserveTick = now;
+        reservedFe = Math.max(reservedFe, fare);
+    }
+
+    public long available(long now, long stored) {
+        return now <= reserveTick + 1 ? Math.max(0, stored - reservedFe) : stored;
+    }
 
     /** An unpaid return is retried each tick. Do not let a constant load drain the arriving cells first. */
     public void requestReturnPower(ServerLevel level) {
@@ -86,7 +99,7 @@ public final class BatteryBays {
         if (waitingForPower(station.getLevel().getGameTime())) {
             return;
         }
-        long output = Math.min(station.maxExtract(), station.feStored());
+        long output = Math.min(station.maxExtract(), available(station.getLevel().getGameTime(), station.feStored()));
         for (int i = 0; i < SIZE && output > 0; i++) {
             ItemStack battery = items.get(i);
             if (battery.getCount() == 1 && accepts(battery)) {

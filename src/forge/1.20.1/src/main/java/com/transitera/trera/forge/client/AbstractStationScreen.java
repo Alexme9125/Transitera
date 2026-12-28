@@ -2,6 +2,7 @@ package com.transitera.trera.forge.client;
 
 import com.machinera.mhera.gui.DeviceScreen;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.transitera.trera.client.SchedulePanel;
 import com.transitera.trera.core.EnergyPriority;
 import com.transitera.trera.core.LogisticsConstants;
 import com.transitera.trera.forge.gui.AbstractStationMenu;
@@ -41,6 +42,7 @@ public abstract class AbstractStationScreen<T extends AbstractStationMenu> exten
 
     protected final ResourceLocation texture;
 
+    private SchedulePanel schedule;
     private EditBox nameBox;
     private EditBox targetXBox;
     private EditBox targetYBox;
@@ -89,6 +91,7 @@ public abstract class AbstractStationScreen<T extends AbstractStationMenu> exten
     @Override
     protected void init() {
         super.init();
+        int headerStart = children().size();
 
         // Row 1 (y=13): Station Name EditBox (8,13,150,12), Save (162,13,44,12),
         // Auto-Return (210,13,66,12), Energy Priority (279,13,68,12)
@@ -188,6 +191,10 @@ public abstract class AbstractStationScreen<T extends AbstractStationMenu> exten
                 btn -> applyManualCoords()
         ));
 
+        var header = children().stream().skip(headerStart)
+                .filter(net.minecraft.client.gui.components.AbstractWidget.class::isInstance)
+                .map(net.minecraft.client.gui.components.AbstractWidget.class::cast).toList();
+
         // Center 2-Zone Swap Button at (172, 104, 16, 20) rendering baked 12x10 sprite at UV (414, 64, 12, 10)
         addRenderableWidget(new SwapZonesButton(
                 this.leftPos + menu.swapX(),
@@ -215,6 +222,14 @@ public abstract class AbstractStationScreen<T extends AbstractStationMenu> exten
             ));
         }
 
+        schedule = new SchedulePanel(menu.energyStation(), header,
+                (x, y, w, h, msg, press) -> addRenderableWidget(new CompactButton(
+                        leftPos + x, topPos + y, w, h, msg, press)),
+                font, leftPos, topPos, box -> addRenderableWidget(box), () -> {
+                    if (getFocused() instanceof EditBox box) box.setFocused(false);
+                    setFocused(null);
+                }, text -> TreraNetwork.sendToServer(new C2SStationActionPacket(menu.getStationPos(),
+                        C2SStationActionPacket.Action.SET_SCHEDULE, text, false, 0, 0, 0)));
         // Apply any sync already buffered in the menu and request fresh sync
         if (this.menu.getLatestSync() != null) {
             onStationSync(this.menu.getLatestSync());
@@ -261,6 +276,7 @@ public abstract class AbstractStationScreen<T extends AbstractStationMenu> exten
                 || !this.sync.targetPos().equals(packet.targetPos());
 
         this.sync = packet;
+        if (schedule != null) schedule.sync(packet.dispatchRules());
 
         if (this.nameBox != null && (!this.initializedFromSync || !this.nameBox.isFocused())) {
             if (!this.nameBox.getValue().equals(packet.stationName())) {
@@ -298,6 +314,7 @@ public abstract class AbstractStationScreen<T extends AbstractStationMenu> exten
     @Override
     protected void containerTick() {
         super.containerTick();
+        if (schedule.focused() != null) schedule.focused().tick();
         if (this.nameBox != null) {
             this.nameBox.tick();
         }
@@ -310,6 +327,10 @@ public abstract class AbstractStationScreen<T extends AbstractStationMenu> exten
 
     @Override
     protected boolean panelKeyPressed(int keyCode, int scanCode, int modifiers) {
+        if (schedule.editing() && keyCode == GLFW.GLFW_KEY_ESCAPE) {
+            schedule.close();
+            return true;
+        }
         EditBox focused = focusedEditBox();
         if (focused != null) {
             if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
@@ -318,7 +339,9 @@ public abstract class AbstractStationScreen<T extends AbstractStationMenu> exten
                 return true;
             }
             if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
-                if (focused == this.nameBox) {
+                if (schedule.editing()) {
+                    schedule.apply();
+                } else if (focused == this.nameBox) {
                     TreraNetwork.sendToServer(C2SStationActionPacket.setName(
                             this.menu.getStationPos(),
                             this.nameBox.getValue()
@@ -339,6 +362,7 @@ public abstract class AbstractStationScreen<T extends AbstractStationMenu> exten
 
     @Nullable
     private EditBox focusedEditBox() {
+        if (schedule.editing()) return schedule.focused();
         if (this.nameBox != null && this.nameBox.isFocused()) {
             return this.nameBox;
         }
@@ -393,6 +417,10 @@ public abstract class AbstractStationScreen<T extends AbstractStationMenu> exten
             blitAtlas(guiGraphics, this.texture, this.leftPos + 363, this.topPos + 200, ready ? 396 : 414, 44, 16, 16);
         }
 
+        if (schedule.editing()) {
+            guiGraphics.fill(leftPos + 7, topPos + 26, leftPos + 348, topPos + 41, 0xFFC5CFD4);
+            guiGraphics.fill(leftPos + 7, topPos + 41, leftPos + 348, topPos + 55, 0xFF142533);
+        }
         renderExtraBg(guiGraphics, partialTick, mouseX, mouseY);
     }
 
@@ -427,6 +455,13 @@ public abstract class AbstractStationScreen<T extends AbstractStationMenu> exten
         guiGraphics.drawString(this.font, Component.translatable(menu.energyStation() ? "gui.trera.zone.charge" : "gui.trera.zone.outbound"), 8, 77, OUTBOUND_LABEL_COLOR, false);
         guiGraphics.drawString(this.font, Component.translatable(menu.energyStation() ? "gui.trera.zone.discharge" : "gui.trera.zone.storage"), menu.energyStation() ? 206 : 190, 77, STORAGE_LABEL_COLOR, false);
 
+        if (schedule.editing()) {
+            schedule.draw((text, x, y, width, color) ->
+                    drawFittedLcdText(guiGraphics, text, x, y, width, color), mouseX - leftPos, mouseY - topPos);
+            renderExtraLabels(guiGraphics, mouseX, mouseY);
+            return;
+        }
+
         // Target Readout LCD at (23, 27, 256, 12) -> text at (26, 29), maxWidth=250
         String targetLine = formatTargetReadout();
         int targetColor = targetReadoutColor();
@@ -434,7 +469,8 @@ public abstract class AbstractStationScreen<T extends AbstractStationMenu> exten
 
         // Status Readout LCD at (176, 41, 171, 12) -> text at (179, 43), maxWidth=165
         String statusKey = this.sync != null ? this.sync.statusKey() : "status.trera.ready";
-        String statusText = Component.translatable(statusKey).getString();
+        String statusText = sync == null ? Component.translatable(statusKey).getString()
+                : schedule.status(statusKey, sync.dispatchProgress(), sync.dispatchSeconds());
         int statusColor = statusKey.contains(".failure.") ? LCD_TEXT_RED : LCD_TEXT_GREEN;
         drawFittedLcdText(guiGraphics, statusText, 179, 43, 165, statusColor);
 
@@ -445,6 +481,7 @@ public abstract class AbstractStationScreen<T extends AbstractStationMenu> exten
         int relX = mouseX - this.leftPos;
         int relY = mouseY - this.topPos;
 
+        if (schedule.editing() && relY >= 13 && relY < 55) return;
         // Remote read-only badge tooltip
         if (this.menu.isRemoteMode()
                 && this.remoteBadgeW > 0

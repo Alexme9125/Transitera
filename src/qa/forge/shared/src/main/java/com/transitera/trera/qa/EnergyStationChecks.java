@@ -7,6 +7,7 @@ import com.machinera.mhera.content.PowerGrid;
 import com.machinera.mhera.power.EuItems;
 import com.machinera.mhera.power.FeItems;
 import com.transitera.trera.forge.TreraRegistries;
+import com.transitera.trera.forge.block.CargoStationBlockEntity;
 import com.transitera.trera.forge.block.EnergyStationBlockEntity;
 import com.transitera.trera.forge.gui.CargoStationMenu;
 import com.transitera.trera.forge.util.TreraCoords;
@@ -29,7 +30,7 @@ final class EnergyStationChecks {
     private static final BlockPos TARGET = new BlockPos(-16, -58, -12);
     private static final BlockPos PERSIST = new BlockPos(-38, -58, -110);
 
-    private static EnergyStationBlockEntity place(ServerLevel level, BlockPos pos) {
+    static EnergyStationBlockEntity place(ServerLevel level, BlockPos pos) {
         level.setBlockAndUpdate(pos, TreraRegistries.ENERGY_STATION_BLOCK.get().defaultBlockState());
         var station = (EnergyStationBlockEntity) level.getBlockEntity(pos);
         station.syncRegistry(level);
@@ -180,7 +181,57 @@ final class EnergyStationChecks {
                 "cells=" + cells + ", FE=" + total + ", masks=" + station.getDockedBayMask() + "/" + home.getDockedBayMask());
     }
 
+    private static final BlockPos SUPPLY_TEST = PERSIST.south(2);
+    private static final BlockPos DEMAND_TEST = PERSIST.south(5);
+    private static final String RULE = "1,RESTOCK,12,5,60,1,10,25,EMPTY";
+
+    private static final BlockPos GOODS_A = PERSIST.south(8).east(4);
+    private static final BlockPos GOODS_B = PERSIST.south(8).east(8);
+
+    static boolean scheduledInFlight(ServerLevel level) {
+        var flights = LogisticsLevelManager.engine(level);
+        return flights.activeTransits().stream().anyMatch(t -> {
+            var pos = t.originPos();
+            var origin = new BlockPos(pos.x(), pos.y(), pos.z());
+            return origin.equals(SUPPLY_TEST) || origin.equals(GOODS_A)
+                    || ScheduleChecks.isTestRoute(PERSIST, origin);
+        });
+    }
+
+    private static CargoStationBlockEntity goods(ServerLevel level, BlockPos pos) {
+        return TreraQaHelpers.placeCargoStation(level, pos, "Stock");
+    }
+
     static void write(ServerLevel level) {
+        ScheduleChecks.prepare(level, PERSIST, pos -> goods(level, pos),
+                TreraQaHelpers.itemStack("trera:rf_chip_1", 1),
+                TreraQaHelpers.itemStack("trera:transport_drone", 1));
+        var goods = goods(level, GOODS_A);
+        var receiver = goods(level, GOODS_B);
+        FeFixture.set(goods, 12800);
+        goods.setTargetPos(GOODS_B);
+        goods.setAutoReturn(false);
+        receiver.setItem(27, new ItemStack(Items.IRON_INGOT, 4));
+        receiver.setItem(28, new ItemStack(Items.GOLD_INGOT, 15));
+        goods.setItem(0, new ItemStack(Items.GOLD_INGOT, 19));
+        goods.setItem(1, new ItemStack(Items.IRON_INGOT, 60));
+        goods.setItem(54, TreraQaHelpers.itemStack("trera:rf_chip_1", 1));
+        goods.setItem(55, TreraQaHelpers.itemStack("trera:transport_drone", 1));
+        goods.setItem(56, goods.getItem(55).copy());
+        goods.automation().configure("1,RESTOCK,16,3,20,1,10,32,NONE");
+        var supply = place(level, SUPPLY_TEST);
+        var demand = place(level, DEMAND_TEST);
+        FeFixture.set(supply, 3200);
+        supply.setTargetPos(DEMAND_TEST);
+        demand.setTargetPos(SUPPLY_TEST);
+        supply.setAutoReturn(true);
+        supply.setItem(0, battery(40000));
+        supply.setItem(1, battery(40000));
+        // The first inbound cell must exchange with a spent cell, even with no empty socket.
+        for (int i = 30; i < 60; i++) demand.setItem(i, battery(0));
+        supply.setItem(60, TreraQaHelpers.itemStack("trera:rf_chip_1", 1));
+        supply.setItem(61, TreraQaHelpers.itemStack("trera:transport_drone", 1));
+        supply.automation().configure(RULE);
         var station = place(level, PERSIST);
         FeFixture.set(station, 1234);
         station.setItem(29, battery(40000));
@@ -190,6 +241,29 @@ final class EnergyStationChecks {
     }
 
     static void read(ServerLevel level, TreraQaAssert qa) {
+        qa.check("schedule.cold_batches", ScheduleChecks.verify(level, PERSIST),
+                "item counts, full load, idle, timeout and immediate departure");
+        var goods = (CargoStationBlockEntity) level.getBlockEntity(GOODS_A);
+        var receiver = (CargoStationBlockEntity) level.getBlockEntity(GOODS_B);
+        qa.check("schedule.per_item_stock_and_inbound",
+                goods.getStoredFe() == 9600 && goods.getItem(0).getCount() == 19
+                        && goods.getItem(1).getCount() == 32 && !goods.getItem(56).isEmpty()
+                        && receiver.getItem(27).getCount() == 32 && receiver.getItem(28).getCount() == 15,
+                "FE=" + goods.getStoredFe() + ", cargo=" + receiver.getItem(27) + ", " + goods.getStatusKey());
+        var supply = (EnergyStationBlockEntity) level.getBlockEntity(SUPPLY_TEST);
+        var demand = (EnergyStationBlockEntity) level.getBlockEntity(DEMAND_TEST);
+        int recovered = 0;
+        for (int i = 0; i < 30; i++) {
+            if (!supply.getItem(i).isEmpty() && FeItems.stored(supply.getItem(i)) == 0) recovered++;
+        }
+        long delivered = demand.getStoredFe();
+        for (int slot = 30; slot < 60; slot++) delivered += FeItems.stored(demand.getItem(slot));
+        qa.check("schedule.power_and_empty_return",
+                supply.automation().rules().encode().equals(RULE) && supply.getStoredFe() == 0
+                        && !supply.getItem(0).isEmpty() && FeItems.stored(supply.getItem(0)) == 0
+                        && FeItems.stored(supply.getItem(1)) == 40000 && delivered == 36800
+                        && recovered == 12 && !supply.getItem(61).isEmpty(),
+                "supplied=" + delivered + ", recovered=" + recovered + ", charge=" + supply.getItem(0) + ", bay=" + supply.getItem(61) + ", status=" + supply.getStatusKey() + "/" + demand.getStatusKey());
         var station = (EnergyStationBlockEntity) level.getBlockEntity(PERSIST);
         qa.check("energy.cold_restart", station != null && station.getStoredFe() == 1234
                 && FeItems.stored(station.getItem(29)) == 40000 && !station.getItem(59).isEmpty()

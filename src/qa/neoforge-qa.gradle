@@ -12,6 +12,7 @@ if (!mheraDepJar.isFile()) {
 sourceSets {
     qa {
         java.setSrcDirs([
+                rootProject.layout.projectDirectory.dir('src/qa/shared/src/main/java'),
                 qaRoot.dir('shared/src/main/java'),
                 qaRoot.dir(platformJava == 21 ? '1.21.1/src/main/java' : '26.x/src/main/java'),
                 qaRoot.dir(minecraftVersion == '26.2' ? 'client-26.2/src/main/java'

@@ -52,6 +52,16 @@ public final class TransitRecord {
     private int entityGeneration;
     private boolean returnAborted;
     private String riftDeparture = "";
+    private DispatchRules.ReturnLoad pickup = DispatchRules.ReturnLoad.NONE;
+
+    /** Capture the origin setting once so a reload or subsequent edit cannot reroute a shipment. */
+    public void setPickup(DispatchRules.ReturnLoad option) {
+        if (autoReturn && phase == TransitPhase.EN_ROUTE_OUTBOUND) pickup = Objects.requireNonNull(option);
+    }
+
+    public DispatchRules.ReturnLoad pickup() {
+        return pickup;
+    }
 
     /** Current leg's launch dimension. Empty for local transit. */
     public String riftDeparture() {
@@ -167,6 +177,7 @@ public final class TransitRecord {
         this.maxObstacleY = snapshot.maxObstacleY();
         this.entityGeneration = snapshot.entityGeneration();
         this.riftDeparture = snapshot.riftDeparture();
+        this.pickup = snapshot.pickup();
         this.returnAborted = false;
     }
 
@@ -225,7 +236,8 @@ public final class TransitRecord {
                 entityGeneration,
                 riftDeparture,
                 vehicleId,
-                vehicleTag
+                vehicleTag,
+                pickup
         );
     }
 

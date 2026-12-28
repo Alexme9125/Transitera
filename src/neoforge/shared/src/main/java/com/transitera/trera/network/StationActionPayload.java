@@ -29,7 +29,8 @@ public record StationActionPayload(
         TOGGLE_ENERGY_PRIORITY,
         MANUAL_DISPATCH,
         REQUEST_SYNC,
-        SWAP_CARGO_ZONES;
+        SWAP_CARGO_ZONES,
+        SET_SCHEDULE;
 
         public static Action fromOrdinal(int ordinal) {
             Action[] values = values();

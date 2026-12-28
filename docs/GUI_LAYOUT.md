@@ -48,6 +48,12 @@ Both stations provide **54 internal cargo slots** (`LogisticsConstants.STATION_T
 | Row 3: Set Coords `Button` | `(138, 41, 36, 12)` | `gui.trera.set_target` |
 | Row 3: Status Readout LCD | `(176, 41, 171, 12)` | Baked dark LCD; draw live status / `DispatchFailure` text at `(179, 43)`, `maxWidth = 165` |
 
+### Dispatch editor
+
+All three station screens have a mode button at (8, 216, 82, 13). The editor replaces only the three control rows. The vehicle deck and all inventory slots stay in place. The same widgets and server-side validation apply to a remote menu. Periodic sync does not overwrite a draft.
+
+The first row selects the mode, pickup policy and Apply. The second row shows the relevant batch, time or stock fields. The third row gives context or validation feedback. Click the lower-left button again to discard changes. The station status line shows the waiting reason, current quantity and seconds left when applicable.
+
 ### Remote Mode Header Additions (only when opened via Operation Terminal)
 
 When a Smart Port or Cargo Station is opened remotely (`menu.isRemoteMode() == true`), all machine-side slots (`0..58` on Smart Port; `0..65` on Cargo Station) are strictly read-only on both server and client, while all Top Control Bar controls and the Center Swap Button (`⇄`) remain active. Two header elements appear in `y = 1..12`:

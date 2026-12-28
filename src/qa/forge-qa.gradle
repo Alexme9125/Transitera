@@ -8,6 +8,7 @@ def qaRoot = rootProject.layout.projectDirectory.dir('src/qa/forge')
 sourceSets {
     qa {
         java.setSrcDirs([
+                rootProject.layout.projectDirectory.dir('src/qa/shared/src/main/java'),
                 qaRoot.dir('shared/src/main/java'),
                 qaRoot.dir("${minecraftVersion}/src/main/java")
         ])

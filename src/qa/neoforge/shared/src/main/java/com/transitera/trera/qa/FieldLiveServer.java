@@ -16,6 +16,8 @@ import com.transitera.trera.core.LogisticsConstants;
 import com.transitera.trera.core.TransitRecord;
 import com.transitera.trera.core.Vec3d;
 import com.transitera.trera.entity.ElectricCargoBoatEntity;
+import com.transitera.trera.item.OperationTerminalItem;
+import com.transitera.trera.network.TreraNetwork;
 import com.transitera.trera.platform.TreraNative;
 import com.transitera.trera.world.LogisticsLevelManager;
 import java.io.IOException;
@@ -161,6 +163,18 @@ public final class FieldLiveServer {
     ) throws IOException {
         if (action.equals("prep_energy_station_gui")) {
             prepEnergyStationGui(level, player);
+            return;
+        }
+        if (action.equals("open_energy_terminal") && energySite != null && player != null) {
+            BlockPos comm = energySite.west();
+            level.setBlockAndUpdate(comm, TreraRegistries.COMM_BASE_STATION_BLOCK.get().defaultBlockState());
+            FeFixture.set(level.getBlockEntity(comm), 12000);
+            ItemStack terminal = new ItemStack(TreraRegistries.OPERATION_TERMINAL_ITEM.get());
+            OperationTerminalItem.bindCommStation(terminal, TreraNative.dimensionId(level), comm);
+            player.getInventory().setItem(0, terminal);
+            placeCameraFlying(level, player, energySite.getX() + 12, energySite.getY() + 5,
+                    energySite.getZ() + 12, energySite.getX(), energySite.getY(), energySite.getZ());
+            TreraNetwork.openTerminalSelection(player, terminal, true);
             return;
         }
         if (factory == null) {

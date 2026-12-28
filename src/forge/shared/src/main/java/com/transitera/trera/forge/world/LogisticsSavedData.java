@@ -1,6 +1,7 @@
 package com.transitera.trera.forge.world;
 
 import com.transitera.trera.core.BlockPos3i;
+import com.transitera.trera.core.DispatchRules;
 import com.transitera.trera.core.StationEntry;
 import com.transitera.trera.core.StationRegistry;
 import com.transitera.trera.core.StationType;
@@ -9,6 +10,7 @@ import com.transitera.trera.core.TransitSnapshot;
 import com.transitera.trera.core.Vec3d;
 import com.transitera.trera.core.VehicleKind;
 import com.transitera.trera.core.VirtualTransitEngine;
+import com.transitera.trera.world.StationAutomation;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -31,7 +33,11 @@ import net.minecraft.world.level.saveddata.SavedData;
  * {@link VirtualTransitEngine} transits, full serialized {@link ItemStack} cargo payloads per
  * transit UUID, and cached water navigation routes across server restarts and chunk unloads.
  */
-public final class LogisticsSavedData extends SavedData {
+public final class LogisticsSavedData extends SavedData implements StationAutomation.Manifests {
+    @Override public VirtualTransitEngine flights() { return transitEngine(); }
+    @Override public List<ItemStack> freight(UUID id) { return getTransitCargo(id); }
+    @Override public void freight(UUID id, List<ItemStack> items) { setTransitCargo(id, items); }
+
 
     /** SavedData storage filename inside each dimension's {@code data/} directory. */
     public static final String DATA_NAME = "trera_logistics_data";
@@ -269,6 +275,7 @@ public final class LogisticsSavedData extends SavedData {
             tr.putUUID("Id", snap.id());
             tr.putString("Kind", snap.vehicleKind().name());
             tr.putString("vehicleId", snap.vehicleId());
+            if (snap.pickup() != DispatchRules.ReturnLoad.NONE) tr.putString("pickup", snap.pickup().name());
             if (!snap.vehicleTag().isEmpty()) {
                 tr.put("vehicleStack", com.transitera.trera.world.DroneStacks.stored(snap.vehicleTag()));
             }
@@ -430,7 +437,8 @@ public final class LogisticsSavedData extends SavedData {
                         maxObstacleY,
                         entityGen,
                         tr.getString("RiftDeparture"), tr.getString("vehicleId"),
-                        tr.contains("vehicleStack") ? tr.getCompound("vehicleStack").toString() : ""
+                        tr.contains("vehicleStack") ? tr.getCompound("vehicleStack").toString() : "",
+                        DispatchRules.ReturnLoad.read(tr.getString("pickup"))
                 );
                 snapshots.add(snapshot);
 

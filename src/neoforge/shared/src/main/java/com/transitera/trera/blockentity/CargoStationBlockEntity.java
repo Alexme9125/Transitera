@@ -23,6 +23,7 @@ import com.transitera.trera.world.EnergyStationPort;
 import com.transitera.trera.world.LevelWaterGrid;
 import com.transitera.trera.world.LogisticsLevelManager;
 import com.transitera.trera.world.LogisticsSavedData;
+import com.transitera.trera.world.StationAutomation;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -369,6 +370,19 @@ public class CargoStationBlockEntity extends AbstractLogisticsStationBlockEntity
         if (readyNow > lastReadyDroneCount) {
             resetDispatchCooldown();
         }
+        if (automation.due(level.getGameTime())) {
+            List<VehicleSpec> drones = new ArrayList<>();
+            for (int i = 0; i < DRONE_BAY_COUNT; i++) {
+                droneSpecInSlot(i).ifPresent(drones::add);
+            }
+            VehicleSpec vehicle = automation.choose(drones);
+            StationAutomation.Plan plan = automation.plan(level, vehicle == null ? 0 : vehicle.cargoSlots(),
+                    null, LogisticsLevelManager::getData);
+            if (plan != null && canAttemptAutoDispatch()) {
+                var result = dispatchScheduled(level, false, false, vehicle.vehicleId(), plan);
+                setDispatchCooldown(result.isSuccess() ? 20 : 40);
+            }
+        }
         if (redstoneTriggered && (redstoneRisingEdge || canAttemptAutoDispatch())) {
             VirtualTransitEngine.DispatchResult res = tryDispatch(level, false);
             setDispatchCooldown(res.isSuccess() ? 20 : 40);
@@ -427,6 +441,13 @@ public class CargoStationBlockEntity extends AbstractLogisticsStationBlockEntity
     public VirtualTransitEngine.DispatchResult tryDispatch(
             ServerLevel level, boolean manual, boolean remoteTriggered, String requestedVehicle
     ) {
+        return dispatchScheduled(level, manual, remoteTriggered, requestedVehicle, null);
+    }
+
+    private VirtualTransitEngine.DispatchResult dispatchScheduled(
+            ServerLevel level, boolean manual, boolean remoteTriggered,
+            String requestedVehicle, StationAutomation.Plan plan
+    ) {
         // A changed target, missing chip or removed drone must also release a previous fare hold.
         if (this instanceof EnergyStationPort port) port.batteries().waitForDeparture(false);
         refreshUpgrades();
@@ -451,7 +472,7 @@ public class CargoStationBlockEntity extends AbstractLogisticsStationBlockEntity
             return VirtualTransitEngine.DispatchResult.fail(DispatchFailure.SAME_STATION);
         }
 
-        boolean triggerActive = manual || isRedstoneTriggered(level);
+        boolean triggerActive = plan != null || manual || isRedstoneTriggered(level);
         if (!triggerActive) {
             setStatusKey(DispatchFailure.REDSTONE_INACTIVE.translationKey());
             return VirtualTransitEngine.DispatchResult.fail(DispatchFailure.REDSTONE_INACTIVE);
@@ -530,6 +551,7 @@ public class CargoStationBlockEntity extends AbstractLogisticsStationBlockEntity
         }
 
         // Commit energy payment
+        automation.departed(level, result.transit());
         applyPayment(result.payment());
 
         // Remove departing drone from its origin bay slot
@@ -539,8 +561,10 @@ public class CargoStationBlockEntity extends AbstractLogisticsStationBlockEntity
 
         // Load outgoing cargo up to active VehicleSpec cargo capacity (default 12 standard / 36 heavy)
         int cargoSlots = droneSpec.cargoSlots();
-        List<ItemStack> cargo = selected == null
-                ? loadOutgoingCargo(level, cargoSlots) : BatteryBays.take(items, selected);
+        List<ItemStack> cargo;
+        if (plan != null) cargo = plan.take(this, level, cargoSlots);
+        else if (selected != null) cargo = BatteryBays.take(items, selected);
+        else cargo = loadOutgoingCargo(level, cargoSlots);
         destination.setCargo(transitId, cargo);
         data.setDirty();
 
@@ -594,6 +618,7 @@ public class CargoStationBlockEntity extends AbstractLogisticsStationBlockEntity
                 readyDrones,
                 maxRange,
                 targetDimension,
+                automation.rules().encode(), automation.progress(), automation.seconds(),
                 infos
         );
     }

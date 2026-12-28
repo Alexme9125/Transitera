@@ -283,10 +283,26 @@ public final class LogisticsLevelManager {
             }
 
             @Override
+            public boolean readyForReturn(TransitRecord transit, EnergyCost fare) {
+                return ReturnFreight.ready(level, transit, fare.feCost());
+            }
+
+            @Override
+            public void collectReturn(TransitRecord transit) {
+                ServerLevel home = transit.isRift() ? departureLevel(level, transit.riftDeparture()) : level;
+                if (home != null) ReturnFreight.collect(level, transit, data, getData(home));
+            }
+
+            @Override
+            public boolean unloadReturn(TransitRecord transit) {
+                return ReturnFreight.unload(level, transit, data);
+            }
+
+            @Override
             public boolean tryPayReturnAtTarget(TransitRecord transit, EnergyCost returnCost) {
                 boolean paid = handlePayReturnAtTarget(level, transit, returnCost);
                 if (paid && transit.isRift()) {
-                    // The return reservation and empty flight are persisted together in the home world.
+                    // The return reservation and return cargo are persisted together in the home world.
                     getData(departureLevel(level, transit.riftDeparture())).setDirty();
                 }
                 return paid;
@@ -419,6 +435,9 @@ public final class LogisticsLevelManager {
             }
         }
         int beforeCount = countItems(cargo);
+        if (ReturnFreight.exchange(level, transit, data, cargo)) {
+            return new VirtualTransitEngine.UnloadReport(true, beforeCount, 0);
+        }
 
         if (transit.vehicleKind().isBoat()) {
             if (!(level.getBlockEntity(targetBlock) instanceof SmartPortBlockEntity targetPort)) {
