@@ -45,7 +45,8 @@ public record C2SStationActionPacket(
         TOGGLE_ENERGY_PRIORITY,
         DISPATCH,
         SWAP_CARGO_ZONES,
-        REQUEST_SYNC
+        REQUEST_SYNC,
+        SET_SCHEDULE
     }
 
     public static C2SStationActionPacket setName(BlockPos pos, String name) {
@@ -147,6 +148,11 @@ public record C2SStationActionPacket(
                     station.swapCargoZones();
                     if (player.containerMenu != null) {
                         player.containerMenu.broadcastChanges();
+                    }
+                }
+                case SET_SCHEDULE -> {
+                    if (player.containerMenu instanceof AbstractStationMenu menu) {
+                        menu.configureSchedule(player, station, packet.textArg);
                     }
                 }
                 case REQUEST_SYNC -> {

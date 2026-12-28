@@ -84,6 +84,22 @@
           ]
         }
       ]
+    },
+    {
+      "id": "schedule",
+      "title": "Scheduling and return loads",
+      "blocks": [
+        {
+          "type": "bullets",
+          "items": [
+            "Click the mode button at the bottom left, choose a rule with the arrows and apply it. The Operation Terminal offers the same controls. Existing stations retain redstone and inverter behavior.",
+            "Send available goods, set a batch by item count or occupied slots, or wait for every slot in the hold or outbound bank to have cargo. For full loads, a Pulling Upgrade can fill spare capacity from the configured sides.",
+            "After idle counts from the last input. Max wait starts with the first item. Set it to 0 to disable the timeout. Interval sets the minimum time between automatic departures. Empty trips are skipped.",
+            "Restock counts each item type in destination storage and in transit. With thresholds of 16 and 64, 10 iron ingots in storage and 4 incoming, the station sends up to 50 more. The destination must be loaded.",
+            "Set the stations as each other’s targets, select Return with cargo at the origin and apply. Vehicles unload before picking up outbound goods at the far end. They wait for space if home storage fills up."
+          ]
+        }
+      ]
     }
   ]
 }

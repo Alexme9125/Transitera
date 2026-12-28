@@ -105,6 +105,15 @@ public final class VirtualTransitEngine {
          */
         boolean tryUnloadAtTarget(TransitRecord transit);
 
+        /** Called before reserving a return bay or charging for departure. */
+        default boolean readyForReturn(TransitRecord transit, EnergyCost fare) { return true; }
+
+        /** Called once, after payment, while the outbound landing dimension still owns the flight. */
+        default void collectReturn(TransitRecord transit) {}
+
+        /** Keep the origin bay reserved and retry if the home storage cannot accept the entire load. */
+        default boolean unloadReturn(TransitRecord transit) { return true; }
+
         /**
          * Detailed variant of {@link #tryUnloadAtTarget(TransitRecord)} allowing platform adapters
          * to report exact accepted and remaining item counts into {@link CargoUnloadEvent}.
@@ -882,7 +891,8 @@ public final class VirtualTransitEngine {
                             }
                         } else {
                             // Reached origin on return leg: wait for origin chunk to be loaded before redocking
-                            if (bridge.isChunkLoaded(record.originPos().chunkX(), record.originPos().chunkZ())) {
+                            if (bridge.isChunkLoaded(record.originPos().chunkX(), record.originPos().chunkZ())
+                                    && (record.pickup() == DispatchRules.ReturnLoad.NONE || bridge.unloadReturn(record))) {
                                 if (record.vehicleKind().isDrone()) {
                                     stationRegistry.releaseBayReservation(record.originPos(), record.id());
                                 }
@@ -1149,6 +1159,7 @@ public final class VirtualTransitEngine {
                 activeEventBus().post(new TransitCompleteEvent(dimId, record, targetPos, true));
                 return true;
             }
+            if (record.pickup() != DispatchRules.ReturnLoad.NONE) bridge.collectReturn(record);
             startBoatReturnLeg(record);
             returnDeparted.add(record);
             activeEventBus().post(new ReturnDepartEvent.Post(
@@ -1232,12 +1243,6 @@ public final class VirtualTransitEngine {
 
             VehicleSpec droneSpec = TransiteraApi.vehicles().get(record.vehicleId()).orElse(null);
             if (droneSpec == null || !droneSpec.airborne()) return false;
-            // First atomically reserve a free bay at the origin station before debiting target energy
-            OptionalInt originReturnBay = home.stationRegistry.tryReserveBay(record.originPos(), record.id());
-            if (originReturnBay.isEmpty()) {
-                return false;
-            }
-
             FreightCostContext returnCtx = FreightCostContext.builder(droneSpec)
                     .dimensionId(dimId)
                     .endpoints(targetPos, record.originPos())
@@ -1250,6 +1255,14 @@ public final class VirtualTransitEngine {
             EnergyCost baseReturnCost = record.isRift()
                     ? EnergyCostCalculator.riftCost(returnCtx, activeCostPipeline())
                     : EnergyCostCalculator.quoteCost(returnCtx, activeCostPipeline());
+            if (record.pickup() == DispatchRules.ReturnLoad.WAIT_EMPTY
+                    && !bridge.readyForReturn(record, baseReturnCost)) return false;
+            // First atomically reserve a free bay at the origin station before debiting target energy
+            OptionalInt originReturnBay = home.stationRegistry.tryReserveBay(record.originPos(), record.id());
+            if (originReturnBay.isEmpty()) {
+                return false;
+            }
+
             ReturnDepartEvent.Pre pre = activeEventBus().post(new ReturnDepartEvent.Pre(
                     dimId, record, targetPos, record.originPos(), false, baseReturnCost));
             if (pre.isCancelled()) {
@@ -1287,14 +1300,15 @@ public final class VirtualTransitEngine {
                 return false;
             }
 
-            // Target paid and origin bay reserved: release target bay and lift off!
+            // All failure paths above leave the pickup inventory intact.
+            if (record.pickup() != DispatchRules.ReturnLoad.NONE) bridge.collectReturn(record);
             stationRegistry.releaseBayReservation(targetPos, record.id());
             record.setOriginBay(returnBay);
             record.setWaypoints(returnPlan.waypoints());
             record.setPhase(TransitPhase.EN_ROUTE_RETURN);
             record.setTicksWaiting(0);
             if (record.isRift()) {
-                // Cargo has been fully unloaded. Move only the empty return leg, once.
+                // The bridge has already placed any return payload in the landing dimension.
                 record.setRiftDeparture(dimId);
                 record.setPhysicalEntityLoaded(false);
                 activeTransits.remove(record.id());
@@ -1322,6 +1336,7 @@ public final class VirtualTransitEngine {
             if (!bridge.tryPayReturnAtTarget(record, pre.returnCost())) {
                 return false;
             }
+            if (record.pickup() != DispatchRules.ReturnLoad.NONE) bridge.collectReturn(record);
             startBoatReturnLeg(record);
             returnDeparted.add(record);
             activeEventBus().post(new ReturnDepartEvent.Post(

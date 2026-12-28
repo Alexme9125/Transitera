@@ -10,6 +10,7 @@ import java.util.UUID;
  *
  * @param id                      unique transit identifier
  * @param vehicleId               stable vehicle registry ID, independent of the visual model
+ * @param pickup                  return cargo policy selected at departure
  * @param vehicleTag              opaque platform serialization of the original drone stack
  * @param vehicleKind             vehicle type (boat, standard drone, or heavy drone)
  * @param originPos               origin station position
@@ -63,13 +64,15 @@ public record TransitSnapshot(
         int entityGeneration,
         String riftDeparture,
         String vehicleId,
-        String vehicleTag
+        String vehicleTag,
+        DispatchRules.ReturnLoad pickup
 ) {
 
     /**
      * Compact constructor enforcing non-null fields and immutable waypoint copying.
      */
     public TransitSnapshot {
+        if (pickup == null) pickup = DispatchRules.ReturnLoad.NONE;
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(vehicleKind, "vehicleKind");
         if (vehicleId == null || vehicleId.isBlank()) {
@@ -93,6 +96,43 @@ public record TransitSnapshot(
         if (!riftDeparture.isEmpty() && (!vehicleKind.isDrone() || waypoints.size() != 4)) {
             throw new IllegalArgumentException("Invalid rift flight");
         }
+    }
+
+    /** Old API and saved flights have no authorization to collect a return load. */
+    public TransitSnapshot(
+            UUID id,
+            VehicleKind vehicleKind,
+            BlockPos3i originPos,
+            BlockPos3i targetPos,
+            int originBay,
+            int targetBay,
+            boolean autoReturn,
+            boolean returnPrepaid,
+            List<Vec3d> waypoints,
+            int waypointIndex,
+            double segmentProgress,
+            Vec3d nominalPos,
+            Vec3d currentPos,
+            float yaw,
+            double baseSpeed,
+            TransitPhase phase,
+            boolean hasRider,
+            boolean physicalEntityLoaded,
+            int ticksWaiting,
+            double verticalAvoidanceOffset,
+            double lateralStarboardOffset,
+            int laneSlot,
+            int maxObstacleY,
+            int entityGeneration,
+            String riftDeparture,
+            String vehicleId,
+            String vehicleTag
+    ) {
+        this(id, vehicleKind, originPos, targetPos, originBay, targetBay, autoReturn, returnPrepaid,
+                waypoints, waypointIndex, segmentProgress, nominalPos, currentPos, yaw, baseSpeed,
+                phase, hasRider, physicalEntityLoaded, ticksWaiting, verticalAvoidanceOffset,
+                lateralStarboardOffset, laneSlot, maxObstacleY, entityGeneration, riftDeparture,
+                vehicleId, vehicleTag, DispatchRules.ReturnLoad.NONE);
     }
 
     /** Compatibility constructor for flights saved before the vehicle payload was added. */

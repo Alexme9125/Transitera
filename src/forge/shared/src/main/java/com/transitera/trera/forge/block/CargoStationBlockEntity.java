@@ -23,6 +23,7 @@ import com.transitera.trera.forge.world.LogisticsLevelManager;
 import com.transitera.trera.world.BatteryBays;
 import com.transitera.trera.world.DroneLinks;
 import com.transitera.trera.world.EnergyStationPort;
+import com.transitera.trera.world.StationAutomation;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -347,6 +348,22 @@ public class CargoStationBlockEntity extends AbstractLogisticsStationBlockEntity
                 || hasActiveDroneTransit(level);
         setActiveBlockState(level, active);
 
+        if (automation.due(level.getGameTime())) {
+            List<VehicleSpec> drones = new ArrayList<>();
+            for (int i = 0; i < DRONE_BAY_COUNT; i++) {
+                ItemStack stack = items.get(layout().bays + i);
+                if (getBayDroneKind(i) != null) {
+                    TransiteraApi.vehicles().findByItemId(TreraCoords.itemId(stack)).ifPresent(drones::add);
+                }
+            }
+            VehicleSpec vehicle = automation.choose(drones);
+            StationAutomation.Plan plan = automation.plan(level, vehicle == null ? 0 : vehicle.cargoSlots(),
+                    null, LogisticsLevelManager::data);
+            if (plan != null && dispatchCooldown <= 0) {
+                if (!dispatchDroneInternal(level, false, false, targetPos, targetDimension,
+                        autoReturn, vehicle.vehicleId(), plan).success()) dispatchCooldown = 20;
+            }
+        }
         if (redstoneTriggered && this.dispatchCooldown <= 0) {
             if (!tryDispatch(level, false)) {
                 this.dispatchCooldown = 20;
@@ -356,7 +373,7 @@ public class CargoStationBlockEntity extends AbstractLogisticsStationBlockEntity
 
     @Override
     public boolean tryDispatch(ServerLevel level, boolean manualTrigger, boolean remoteTriggered) {
-        return dispatchDroneInternal(level, manualTrigger, remoteTriggered, this.targetPos, this.targetDimension, this.autoReturn, null).success();
+        return dispatchDroneInternal(level, manualTrigger, remoteTriggered, this.targetPos, this.targetDimension, this.autoReturn, null, null).success();
     }
 
     @Override
@@ -374,7 +391,7 @@ public class CargoStationBlockEntity extends AbstractLogisticsStationBlockEntity
                 resolvedTarget,
                 request.targetPos() == null ? this.targetDimension : "",
                 resolvedAutoReturn,
-                request.vehicleId()
+                request.vehicleId(), null
         );
     }
 
@@ -385,14 +402,15 @@ public class CargoStationBlockEntity extends AbstractLogisticsStationBlockEntity
             @Nullable BlockPos effectiveTargetPos,
             String dimension,
             boolean effectiveAutoReturn,
-            @Nullable String preferredVehicleId
+            @Nullable String preferredVehicleId,
+            StationAutomation.Plan plan
     ) {
         // A changed target, missing chip or removed drone must also release a previous fare hold.
         if (this instanceof EnergyStationPort port) port.batteries().waitForDeparture(false);
         refreshUpgradesIfNeeded();
         syncRegistry(level);
 
-        boolean triggered = manualTrigger
+        boolean triggered = plan != null || manualTrigger
                 || this.upgrades.isRedstoneTriggered(level.hasNeighborSignal(this.worldPosition));
         if (!triggered) {
             setStatusKey(DispatchFailure.REDSTONE_INACTIVE.translationKey());
@@ -468,12 +486,15 @@ public class CargoStationBlockEntity extends AbstractLogisticsStationBlockEntity
         }
 
         // Debit origin energy, consume drone from bay slot, load cargo up to drone capacity, and launch
+        automation.departed(level, result.transit());
         debitPayment(result.payment());
         this.items.set(layout().bays + bay, ItemStack.EMPTY);
         syncBayStateAndVisuals(level);
 
         List<ItemStack> cargo;
-        if (selected != null) {
+        if (plan != null) {
+            cargo = plan.take(this, level, cargoSlots);
+        } else if (selected != null) {
             cargo = BatteryBays.take(items, selected);
         } else {
             SimpleContainer droneHold = new SimpleContainer(cargoSlots);
@@ -552,6 +573,7 @@ public class CargoStationBlockEntity extends AbstractLogisticsStationBlockEntity
                 getRfChipSpec().map(upgrades::amplify).map(RfChipSpec::maxRange).orElse(0),
                 targetDimension,
                 this.statusKey,
+                automation.rules().encode(), automation.progress(), automation.seconds(),
                 buildTargetSummaries(level)
         );
     }

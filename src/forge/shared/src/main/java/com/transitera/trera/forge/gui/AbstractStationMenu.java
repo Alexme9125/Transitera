@@ -1,6 +1,7 @@
 package com.transitera.trera.forge.gui;
 
 import com.machinera.mhera.gui.DeviceAccessMenu;
+import com.transitera.trera.core.DispatchRules;
 import com.transitera.trera.core.DroneStationLayout;
 import com.transitera.trera.core.RemoteDisconnectReason;
 import com.transitera.trera.forge.ForgeCompat;
@@ -172,6 +173,16 @@ public abstract class AbstractStationMenu extends DeviceAccessMenu {
                 this.serverBlockEntity.sendSyncTo(serverPlayer);
             }
         }
+    }
+
+    /** Only this exact, still-authorized menu can change its station's scheduling policy. */
+    public final boolean configureSchedule(Player player, AbstractLogisticsStationBlockEntity station, String text) {
+        if (player.containerMenu != this || player.isSpectator() || serverBlockEntity != station
+                || station.isRemoved() || !stillValid(player) || !station.automation().configure(text)) return false;
+        if (station.automation().rules().pickup() != DispatchRules.ReturnLoad.NONE) {
+            station.setAutoReturn(true);
+        }
+        return true;
     }
 
     @Override

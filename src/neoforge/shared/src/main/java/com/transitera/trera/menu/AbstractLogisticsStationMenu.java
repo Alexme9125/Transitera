@@ -2,6 +2,7 @@ package com.transitera.trera.menu;
 
 import com.transitera.trera.blockentity.AbstractLogisticsStationBlockEntity;
 import com.transitera.trera.blockentity.CommBaseStationBlockEntity;
+import com.transitera.trera.core.DispatchRules;
 import com.transitera.trera.core.DroneStationLayout;
 import com.transitera.trera.core.RemoteDisconnectReason;
 import com.transitera.trera.core.TerminalTargetResolver;
@@ -219,6 +220,16 @@ public abstract class AbstractLogisticsStationMenu extends TreraStationMenuBase 
                 TreraNative.sendToPlayer(serverPlayer, serverStation.buildSyncPayload(serverLevel));
             }
         }
+    }
+
+    /** Only this exact, still-authorized menu can change its station's scheduling policy. */
+    public final boolean configureSchedule(Player player, AbstractLogisticsStationBlockEntity station, String text) {
+        if (player.containerMenu != this || player.isSpectator() || serverStation != station
+                || station.isRemoved() || !stillValid(player) || !station.automation().configure(text)) return false;
+        if (station.automation().rules().pickup() != DispatchRules.ReturnLoad.NONE) {
+            station.setAutoReturn(true);
+        }
+        return true;
     }
 
     @Override

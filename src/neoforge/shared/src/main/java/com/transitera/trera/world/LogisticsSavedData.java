@@ -1,6 +1,7 @@
 package com.transitera.trera.world;
 
 import com.transitera.trera.core.BlockPos3i;
+import com.transitera.trera.core.DispatchRules;
 import com.transitera.trera.core.StationEntry;
 import com.transitera.trera.core.StationRegistry;
 import com.transitera.trera.core.StationType;
@@ -32,7 +33,11 @@ import org.slf4j.LoggerFactory;
  * Per-dimension persistent storage for Transitera stations, active virtual transits, serialized
  * cargo holds for in-transit vehicles, and cached verified water routes.
  */
-public final class LogisticsSavedData extends TreraSavedDataBase {
+public final class LogisticsSavedData extends TreraSavedDataBase implements StationAutomation.Manifests {
+    @Override public VirtualTransitEngine flights() { return engine(); }
+    @Override public List<ItemStack> freight(UUID id) { return getCargo(id); }
+    @Override public void freight(UUID id, List<ItemStack> items) { setCargo(id, items); }
+
 
     private static final Logger LOGGER = LoggerFactory.getLogger(LogisticsSavedData.class);
     private static final int MAX_CACHED_ROUTES = 512;
@@ -234,6 +239,7 @@ public final class LogisticsSavedData extends TreraSavedDataBase {
             tr.putString("id", snap.id().toString());
             tr.putString("kind", snap.vehicleKind().name());
             tr.putString("vehicleId", snap.vehicleId());
+            if (snap.pickup() != DispatchRules.ReturnLoad.NONE) tr.putString("pickup", snap.pickup().name());
             if (!snap.vehicleTag().isEmpty()) {
                 tr.put("vehicleStack", com.transitera.trera.world.DroneStacks.stored(snap.vehicleTag()));
             }
@@ -371,7 +377,8 @@ public final class LogisticsSavedData extends TreraSavedDataBase {
                         waypoints, wpIdx, segProg, nom, cur, yaw, speed, phase, hasRider,
                         false, ticksWait, vertAvoid, latStarboard, laneSlot, maxObsY, entityGen,
                         TreraNbt.getString(tr, "riftDeparture", ""), TreraNbt.getString(tr, "vehicleId", ""),
-                        tr.contains("vehicleStack") ? TreraNbt.getCompound(tr, "vehicleStack").toString() : ""
+                        tr.contains("vehicleStack") ? TreraNbt.getCompound(tr, "vehicleStack").toString() : "",
+                        DispatchRules.ReturnLoad.read(TreraNbt.getString(tr, "pickup", ""))
                 ));
             } catch (RuntimeException ex) {
                 LOGGER.warn("Skipping malformed Transitera transit snapshot during load: {}", ex.getMessage());

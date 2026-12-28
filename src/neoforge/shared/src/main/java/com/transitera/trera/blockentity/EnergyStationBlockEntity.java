@@ -94,7 +94,8 @@ public final class EnergyStationBlockEntity extends CargoStationBlockEntity impl
 
     @Override
     public double draw(double requested) {
-        long drawn = Math.max(0, Math.min((long) requested, storedFe));
+        long available = level == null ? storedFe : batteries.available(level.getGameTime(), storedFe);
+        long drawn = Math.max(0, Math.min((long) requested, available));
         if (drawn > 0) {
             storedFe -= drawn;
             setChanged();

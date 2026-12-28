@@ -951,6 +951,10 @@ final class TreraQaRunner {
         // Now test FE_FIRST + autoReturn=true: 3000 FE fails, 6000 FE succeeds + redstone + inverter + pre-launch rider!
         portB.setTargetPos(s2PortAPos);
         portB.setAutoReturn(true);
+        var shipper = (SmartPortBlockEntity) level.getBlockEntity(s2PortAPos);
+        shipper.setTargetPos(s2PortBPos);
+        shipper.setItem(0, new ItemStack(Items.GOLD_BLOCK, 19));
+        portB.automation().configure("1,REDSTONE,64,5,60,1,64,256,CARGO");
         portB.setEnergyPriority(EnergyPriority.FE_FIRST);
         portB.setItem(SmartPortBlockEntity.SLOT_BATTERY, ItemStack.EMPTY);
         FeFixture.set(portB, 12000L);
@@ -1033,6 +1037,10 @@ final class TreraQaRunner {
         }
         qa.check("s2.prelaunch_rider_mid_check_ran", s2PreLaunchRiderMidChecked, "mid-transit rider check ran");
         SmartPortBlockEntity portB = (SmartPortBlockEntity) level.getBlockEntity(s2PortBPos);
+        var returned = TreraQaHelpers.countItemsInBlocks(level, s2PortBContainers);
+        int returnedGold = returned.getOrDefault(Items.GOLD_BLOCK, 0)
+                + TreraQaHelpers.countStationStorage(portB).getOrDefault(Items.GOLD_BLOCK, 0);
+        qa.check("s2.return_cargo", returnedGold == 19, "prepaid leg unloaded " + returnedGold);
         ElectricCargoBoatEntity returnedBoat = portB.findDockedBoat(level);
         qa.check("s2.auto_return_boat_docked_back_at_origin",
                 returnedBoat != null && !returnedBoat.isAutonomousTransit(),
@@ -1899,6 +1907,10 @@ final class TreraQaRunner {
                 TreraRegistries.CARGO_STATION_BLOCK.get().defaultBlockState()
         );
         migratedStation.load(legacyStationTag);
+        qa.check("schedule.legacy_defaults",
+                migratedPort.automation().redstone() && migratedStation.automation().redstone()
+                        && migratedStation.automation().rules().pickup() == com.transitera.trera.core.DispatchRules.ReturnLoad.NONE,
+                "legacy stations use redstone and empty returns");
         qa.check("s8.migrate_station_outbound_0",
                 migratedStation.getItem(0).is(Items.COPPER_INGOT) && migratedStation.getItem(0).getCount() == 9,
                 "slot0=" + migratedStation.getItem(0));
@@ -2479,6 +2491,36 @@ final class TreraQaRunner {
 
         // 4. Remote Config at 0 FE + 100 FE Dispatch Energy Deduction via C2SStationActionPacket.handleDispatch
         OperationTerminalItem.setStoredFe(player.getInventory().getItem(0), 0L);
+        var previousMenu = player.containerMenu;
+        String schedule = "1,RESTOCK,16,5,60,10,8,48,CARGO";
+        player.containerMenu = remoteCargoMenu;
+        try {
+            qa.check("s9.remote.rules_at_zero_fe",
+                    remoteCargoMenu.configureSchedule(player, cargoOrigin, schedule)
+                            && !remoteCargoMenu.configureSchedule(player, smartPort, schedule)
+                            && !remoteCargoMenu.configureSchedule(player, cargoOrigin, "1,ANY,-1")
+                            && cargoOrigin.buildSyncPacket(level).dispatchRules().equals(schedule)
+                            && cargoOrigin.isAutoReturn(), "server menu and synced settings");
+            remoteCargoMenu.configureSchedule(player, cargoOrigin, "1,REDSTONE,64,5,60,1,64,256,NONE");
+            player.containerMenu = remotePortMenu;
+            qa.check("s9.remote.port_rules",
+                    !remoteCargoMenu.configureSchedule(player, cargoOrigin, schedule)
+                            && remotePortMenu.configureSchedule(player, smartPort, "1,QUIET,64,3,20,1,64,256,NONE")
+                            && smartPort.buildSyncPacket(level).dispatchRules().startsWith("1,QUIET,"), "stale menu rejected");
+            remotePortMenu.configureSchedule(player, smartPort, "1,REDSTONE,64,5,60,1,64,256,NONE");
+            var energy = EnergyStationChecks.place(level, s9CommMainPos.south());
+            var energyMenu = new CargoStationMenu(403, player.getInventory(), energy, s9CommMainPos, terminalId);
+            player.containerMenu = energyMenu;
+            qa.check("s9.remote.energy_schedule",
+                    energyMenu.energyStation() && energyMenu.isRemoteMode()
+                            && energyMenu.configureSchedule(player, energy, "1,RESTOCK,12,5,60,1,20,80,WAIT_EMPTY")
+                            && !energyMenu.configureSchedule(player, energy, "1,RESTOCK,12,5,60,1,20,101,EMPTY")
+                            && energy.automation().rules().high() == 80 && energy.isAutoReturn()
+                            && !energyMenu.getSlot(0).mayPickup(player), "remote battery controls");
+            level.setBlockAndUpdate(s9CommMainPos.south(), Blocks.AIR.defaultBlockState());
+        } finally {
+            player.containerMenu = previousMenu;
+        }
         cargoOrigin.setStationName("S9-RemoteRenamed");
         cargoOrigin.toggleAutoReturn();
         cargoOrigin.toggleAutoReturn();
@@ -2736,6 +2778,9 @@ final class TreraQaRunner {
         qa.check("s7.rift.selection_and_limit", riftAway.equals(sync.targetPos()) && sync.rfRange() == 4096
                 && !home.canPlaceItem(slot + 2, boosters) && "minecraft:the_nether".equals(sync.targetDimension()),
                 "selected=" + sync.targetDimension() + " " + sync.targetPos());
+        away.setTargetAddress(riftHome, "minecraft:overworld");
+        away.setItem(0, new ItemStack(Items.COAL, 11));
+        home.automation().configure("1,REDSTONE,64,5,60,1,64,256,CARGO");
         qa.check("s7.rift.launch", home.tryDispatch(level, true) && home.getStoredFe() == 1000,
                 "status=" + home.getStatusKey());
         s7RiftId = findLatestTransitFrom(nether, riftHome, VehicleKind.STANDARD_DRONE).id();
@@ -2874,7 +2919,8 @@ final class TreraQaRunner {
         if (stageTicks > 650) {
             throw new AssertionError("Scenario 7 persisted transits did not complete within 650 ticks after cold restart");
         }
-        if (LogisticsLevelManager.engine(riftLevel(level)).getTransit(s7RiftId).isPresent()
+        if (EnergyStationChecks.scheduledInFlight(level)
+                || LogisticsLevelManager.engine(riftLevel(level)).getTransit(s7RiftId).isPresent()
                 || LogisticsLevelManager.engine(level).getTransit(s7RiftId).isPresent()
                 || LogisticsLevelManager.isTransitActive(level, s7BoatTransitId)
                 || LogisticsLevelManager.isTransitActive(level, s7DroneTransitId)) {
@@ -2892,6 +2938,9 @@ final class TreraQaRunner {
 
         CargoStationBlockEntity home = (CargoStationBlockEntity) level.getBlockEntity(riftHome);
         CargoStationBlockEntity away = (CargoStationBlockEntity) riftLevel(level).getBlockEntity(riftAway);
+        qa.check("s7.rift.return_cargo", away.getItem(0).isEmpty()
+                && TreraQaHelpers.countStationStorage(home).getOrDefault(Items.COAL, 0) == 11,
+                "return cargo crossed the rift once");
         qa.check("s7.rift.deliver_once_and_return", home.getStoredFe() == 1000 && away.getStoredFe() == 1000
                 && "minecraft:the_nether".equals(home.getTargetDimension())
                 && Integer.bitCount(home.getDockedBayMask()) == 1 && away.getDockedBayMask() == 0

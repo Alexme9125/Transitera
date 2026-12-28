@@ -380,6 +380,10 @@ public final class Suite8TwoZoneAndVehicleFix {
         legacyCargoTag.putLong("fe", 86000L);
         legacyCargoTag.putString("name", "Legacy v1 Station");
         QaPlatform.loadLegacyV1Station(level, cargo, legacyCargoItems, legacyCargoTag);
+        checks.check("schedule.legacy_defaults",
+                port.automation().redstone() && cargo.automation().redstone()
+                        && cargo.automation().rules().pickup() == com.transitera.trera.core.DispatchRules.ReturnLoad.NONE,
+                "legacy stations use redstone and empty returns");
         checks.check("s8.migration.v1_cargo_station_zero_item_loss",
                 cargo.getItem(0).is(Items.RAW_COPPER) && cargo.getItem(0).getCount() == 23
                         && cargo.getItem(17).is(Items.NETHERITE_SCRAP) && cargo.getItem(17).getCount() == 5

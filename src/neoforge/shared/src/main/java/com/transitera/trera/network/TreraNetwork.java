@@ -41,7 +41,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
  */
 public final class TreraNetwork {
 
-    private static final String PROTOCOL_VERSION = "5";
+    private static final String PROTOCOL_VERSION = "6";
 
     private TreraNetwork() {
     }
@@ -349,6 +349,11 @@ public final class TreraNetwork {
                 station.swapCargoZones();
                 if (player.containerMenu instanceof AbstractLogisticsStationMenu) {
                     player.containerMenu.broadcastChanges();
+                }
+            }
+            case SET_SCHEDULE -> {
+                if (player.containerMenu instanceof AbstractLogisticsStationMenu menu) {
+                    menu.configureSchedule(player, station, payload.textArg());
                 }
             }
             case REQUEST_SYNC -> {

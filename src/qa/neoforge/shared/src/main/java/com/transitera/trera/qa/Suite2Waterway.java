@@ -22,6 +22,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
@@ -280,6 +281,11 @@ public final class Suite2Waterway {
         // real redstone + mhera:redstone_inverter_upgrade, AND pre-launch seated passenger!
         portB.setTargetPos(PORT_A);
         portB.setAutoReturn(true);
+        var shipper = (SmartPortBlockEntity) level.getBlockEntity(PORT_A);
+        shipper.setTargetPos(PORT_B);
+        portB.setItem(SmartPortBlockEntity.UPGRADE_START + 1, ItemStack.EMPTY);
+        shipper.setItem(0, new ItemStack(Items.GOLD_BLOCK, 19));
+        portB.automation().configure("1,REDSTONE,64,5,60,1,64,256,CARGO");
         portB.setEnergyPriority(EnergyPriority.FE_FIRST);
         FeFixture.add(portB, 12000L);
         VirtualTransitEngine.DispatchResult bLowEu = portB.tryDispatch(level, true);
@@ -383,6 +389,8 @@ public final class Suite2Waterway {
 
         checks.check("s2.riding.verified_mid_transit_rider", verifiedMidTransitRider);
         SmartPortBlockEntity portB = (SmartPortBlockEntity) level.getBlockEntity(PORT_B);
+        checks.check("s2.return_cargo", QaChecks.countStorageItems(portB).getOrDefault("minecraft:gold_block", 0) == 19,
+                "prepaid leg unloaded at origin");
         var returnedBoat = portB.findDockedBoat(level);
         checks.check("s2.autoreturn.boat_returned_to_origin_port_b",
                 returnedBoat.isPresent() && !returnedBoat.get().isAutonomousTransit());

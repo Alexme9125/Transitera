@@ -30,6 +30,7 @@ public interface EnergyStationPort extends WorldPowerPort, MachineAccessTarget {
     @Override
     default double offer() {
         Level level = getLevel();
-        return level == null || batteries().waitingForPower(level.getGameTime()) ? 0 : Math.min(feStored(), maxExtract());
+        return level == null || batteries().waitingForPower(level.getGameTime()) ? 0
+                : Math.min(batteries().available(level.getGameTime(), feStored()), maxExtract());
     }
 }

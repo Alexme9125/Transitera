@@ -33,7 +33,10 @@
             "Install an §<link;trera:rf_chip_1#overview;RF Chip> and at least one drone in the sending station, then select another Energy Transport Station as the target. Range, landing bay reservations, and flight costs follow the same rules as a §<link;trera:cargo_station#overview;Cargo Station>.",
             "Each slot in the left charging bank holds one rechargeable battery or energy crystal. Redstone dispatch loads only full batteries and leaves partially charged ones in place; if none are full, the drone stays docked and no flight cost is charged. Manual dispatch sends batteries at any charge level.",
             "Arriving drones unload batteries into the right discharging bank, where they discharge into the station to supply the local grid. With auto-return enabled, the destination station pays for the return flight; if it lacks enough power, the drone waits docked, and the batteries it delivered can power the return trip.",
-            "To send empty batteries back, swap the two banks, select the return destination, and launch manually. You can also install an §<link;mhera:ejector_upgrade#overview;Ejector Upgrade> to move empty batteries into an adjacent inventory."
+            "Use the mode button at the bottom left to send a batch of full cells, wait for charging to stop, or supply the destination on demand. Even after a timeout, automatic flights carry only full batteries.",
+            "Low power adds the destination buffer, energy in its discharging bank and incoming cells. Both thresholds are percentages of the buffer capacity. Deliveries start below the lower threshold and stop at the upper one. Whole cells may overshoot. An unloaded destination pauses the check.",
+            "Set the two stations as each other’s targets. Select Collect empties at the supplier and apply the change. Returning drones take discharged cells back to the charging bank. With only one batch, select Wait for discharge and keep a load on the receiving grid so the cells can drain.",
+            "For manual transport, swap the banks and launch by hand. An §<link;mhera:ejector_upgrade#overview;Ejector Upgrade> can move empty cells into a nearby inventory."
           ]
         },
         {

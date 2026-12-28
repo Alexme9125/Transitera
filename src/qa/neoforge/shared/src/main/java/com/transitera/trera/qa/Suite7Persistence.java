@@ -192,6 +192,9 @@ public final class Suite7Persistence {
             var selected = airA.buildSyncPayload(level).selectedTargetInfo();
             checks.check("s7.rift.target_selector", selected != null && selected.pos().equals(PERSIST_AIR_A)
                     && selected.dimension().equals(TreraNative.dimensionId(other)) && selected.reachableFlag());
+            target.setTargetAddress(PERSIST_AIR_A, TreraNative.dimensionId(level));
+            target.setItem(0, new ItemStack(Items.COAL, 11));
+            airA.automation().configure("1,REDSTONE,64,5,60,1,64,256,CARGO");
             var rift = airA.tryDispatch(level, true);
             checks.check("s7.rift.dispatch_once", rift.isSuccess() && airA.getStoredFe() == 1000
                     && target.getStoredFe() == 57_000 && airA.countReadyDrones() == 0);
@@ -367,7 +370,8 @@ public final class Suite7Persistence {
                 && LogisticsLevelManager.findLiveEntity(level, riftId) == null) {
             sawRiftLanding = true;
         }
-        if (arrival.isPresent() || engine.getTransit(riftId).isPresent()
+        if (EnergyStationChecks.scheduledInFlight(level)
+                || arrival.isPresent() || engine.getTransit(riftId).isPresent()
                 || engine.getTransit(boatId).isPresent() || engine.getTransit(droneId).isPresent()) {
             return false;
         }
@@ -377,6 +381,9 @@ public final class Suite7Persistence {
         CargoStationBlockEntity airB = (CargoStationBlockEntity) level.getBlockEntity(PERSIST_AIR_B);
         CargoStationBlockEntity home = (CargoStationBlockEntity) level.getBlockEntity(PERSIST_AIR_A);
         CargoStationBlockEntity away = (CargoStationBlockEntity) other.getBlockEntity(PERSIST_AIR_A);
+        checks.check("s7.rift.return_cargo", away.getItem(0).isEmpty()
+                && QaChecks.countStorageItems(home).getOrDefault("minecraft:coal", 0) == 11,
+                "return cargo crossed the rift once");
         checks.check("s7.rift.single_delivery_and_return", sawRiftLanding
                 && home.getTargetDimension().equals(TreraNative.dimensionId(other))
                 && home.getStoredFe() == 1000 && away.getStoredFe() == 1000

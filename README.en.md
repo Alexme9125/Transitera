@@ -57,6 +57,14 @@ The release notes, checksums, and downloads below apply only to the `Legacy` (3.
 
 Full setup instructions, trip energy tables, and extension APIs are documented in [docs/DESIGN.md](docs/DESIGN.md), [docs/ADDON_INTEGRATION.md](docs/ADDON_INTEGRATION.md), and the in-game Wikiera handbook.
 
+## Automatic dispatch
+
+Use the mode button at the bottom left of a station or its remote Operation Terminal screen. Existing stations retain redstone and inverter behavior. Changing settings costs no terminal energy. Update clients and servers together.
+
+- Send available goods, batch by item count or occupied slots, wait for a full load or a pause in deliveries, or restock individual item types on demand. Max wait counts from the first item. Set it to 0 to disable the timeout.
+- Restocking counts destination storage and inbound goods. Low power counts the destination buffer, discharging cells and inbound energy against the buffer capacity. Both require a loaded destination. Only full batteries ship automatically.
+- Set both targets to point to each other and choose a return load at the origin. Applying it enables auto-return. Goods arrive in storage and empty cells go straight to the charging bank. With only one batch of batteries, select Wait for discharge.
+
 ## Build from source
 
 ### Requirements and Machinera JARs

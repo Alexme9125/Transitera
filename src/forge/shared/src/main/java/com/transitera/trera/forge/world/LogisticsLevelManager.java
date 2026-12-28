@@ -41,6 +41,7 @@ import com.transitera.trera.world.AddonTerminals;
 import com.transitera.trera.world.DroneLinks;
 import com.transitera.trera.world.DroneStacks;
 import com.transitera.trera.world.EnergyStationPort;
+import com.transitera.trera.world.ReturnFreight;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -572,10 +573,26 @@ public final class LogisticsLevelManager {
             }
 
             @Override
+            public boolean readyForReturn(TransitRecord transit, EnergyCost fare) {
+                return ReturnFreight.ready(level, transit, data, fare.feCost());
+            }
+
+            @Override
+            public void collectReturn(TransitRecord transit) {
+                ServerLevel home = transit.isRift() ? departureLevel(level, transit.riftDeparture()) : level;
+                if (home != null) ReturnFreight.collect(level, transit, data, data(home));
+            }
+
+            @Override
+            public boolean unloadReturn(TransitRecord transit) {
+                return ReturnFreight.unload(level, transit, data);
+            }
+
+            @Override
             public boolean tryPayReturnAtTarget(TransitRecord transit, EnergyCost returnCost) {
                 boolean paid = handlePayReturnAtTarget(level, transit, returnCost);
                 if (paid && transit.isRift()) {
-                    // The return reservation and empty flight are persisted together in the home world.
+                    // The return reservation and return cargo are persisted together in the home world.
                     data(departureLevel(level, transit.riftDeparture())).setDirty();
                 }
                 return paid;
@@ -662,6 +679,9 @@ public final class LogisticsLevelManager {
         BlockEntity be = level.getBlockEntity(targetMc);
         List<ItemStack> cargo = data.getTransitCargo(transit.id());
         int totalBefore = countItems(cargo);
+        if (ReturnFreight.exchange(level, transit, data, cargo)) {
+            return new VirtualTransitEngine.UnloadReport(true, totalBefore, 0);
+        }
 
         if (!(be instanceof AbstractLogisticsStationBlockEntity station)
                 || (transit.vehicleKind().isDrone() && !(be instanceof CargoStationBlockEntity))) {

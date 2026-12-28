@@ -33,6 +33,7 @@ public abstract class AbstractLogisticsScreen<M extends AbstractLogisticsStation
     protected static final int COLOR_LCD_RED = 0xFFFF6E6E;
     protected static final int COLOR_LCD_MUTED = 0xFF7B90A0;
 
+    private SchedulePanel schedule;
     protected EditBox nameBox;
     protected EditBox xBox;
     protected EditBox yBox;
@@ -195,6 +196,16 @@ public abstract class AbstractLogisticsScreen<M extends AbstractLogisticsStation
             backToTerminalBtn = null;
         }
 
+        schedule = new SchedulePanel(menu.energyStation(),
+                List.of(nameBox, xBox, yBox, zBox, saveNameBtn, prevTargetBtn, nextTargetBtn,
+                        applyCoordsBtn, autoReturnBtn, priorityBtn, dispatchBtn),
+                (x, y, w, h, msg, press) -> addRenderableWidget(Button.builder(msg, press)
+                        .bounds(leftPos + x, topPos + y, w, h).build()),
+                font, leftPos, topPos, box -> addRenderableWidget(addTrackedEditBox(box)), () -> {
+                    if (getFocused() instanceof EditBox box) box.setFocused(false);
+                    setFocused(null);
+                }, text -> TreraNative.sendToServer(new StationActionPayload(menu.stationPos(),
+                        StationActionPayload.Action.SET_SCHEDULE, text, BlockPos.ZERO)));
         menu.setSyncListener(this::onSyncUpdated);
         onSyncUpdated();
         TreraNative.sendToServer(StationActionPayload.simple(menu.stationPos(), StationActionPayload.Action.REQUEST_SYNC));
@@ -211,6 +222,7 @@ public abstract class AbstractLogisticsScreen<M extends AbstractLogisticsStation
         if (state == null) {
             return;
         }
+        schedule.sync(state.dispatchRules());
         if (autoReturnBtn != null) {
             autoReturnBtn.setMessage(Component.translatable(
                     state.autoReturn() ? "gui.trera.auto_return.on" : "gui.trera.auto_return.off"
@@ -327,6 +339,13 @@ public abstract class AbstractLogisticsScreen<M extends AbstractLogisticsStation
         int badgeU = state.vehicleReady() ? 396 : 414;
         canvas.blit(guiTextureName(), 363, 200, badgeU, 44, 16, 16);
 
+        if (schedule.editing()) {
+            canvas.fill(7, 26, 348, 41, 0xFFC5CFD4);
+            canvas.fill(7, 41, 348, 55, 0xFF142533);
+            schedule.draw(canvas::drawClippedString, mouseX - leftPos, mouseY - topPos);
+            paintExtraPanel(canvas, state);
+            return;
+        }
         // 7. Target Readout LCD at (23, 27, 256, 12) -> render text at (26, 29), maxWidth = 250
         String targetText = formatTargetReadout(state);
         canvas.drawClippedString(
@@ -338,7 +357,7 @@ public abstract class AbstractLogisticsScreen<M extends AbstractLogisticsStation
         );
 
         // 8. Status Readout LCD at (176, 41, 171, 12) -> render text at (179, 43), maxWidth = 165
-        String statusText = Component.translatable(state.statusKey()).getString();
+        String statusText = schedule.status(state.statusKey(), state.dispatchProgress(), state.dispatchSeconds());
         int statusColor = state.statusKey().contains(".failure.") ? COLOR_LCD_RED : COLOR_LCD_GREEN;
         canvas.drawClippedString(statusText, 179, 43, STATUS_LCD_TEXT_WIDTH, statusColor);
 
@@ -350,6 +369,7 @@ public abstract class AbstractLogisticsScreen<M extends AbstractLogisticsStation
     protected final void paintOverlayTooltips(ScreenCanvas canvas, int mouseX, int mouseY) {
         int relX = mouseX - leftPos;
         int relY = mouseY - topPos;
+        if (schedule.editing() && relY >= 13 && relY < 55) return;
 
         // Remote read-only badge hover tooltip
         if (menu.isRemoteMode()

@@ -93,7 +93,15 @@ Mod ID: `trera` · Root Package: `com.transitera.trera` · Version: `4.0.0`
   - Automatically interfaces with adjacent vanilla Chests, Double Chests, Barrels, Shulker Boxes, Hoppers, Machinera Storage Boxes (`iron_storage_box`, `steel_storage_box`, `iridium_storage_box`), and any modded `IItemHandler` / `Container` / `WorldlyContainer`.
   - **Loop-free I/O rule**:
     - Incoming/unloaded cargo from arriving boats/drones is pushed into adjacent receiving containers (respecting `ejector_upgrade` if installed, else any non-port/station adjacent container); overflow stays in the **Storage Area (`27..53`)** and retries pushing periodically, never re-entering **Outbound (`0..26`)** unless explicitly swapped or moved by the player.
-    - Outgoing loading (when dispatching a vehicle): loads from the **Outbound Area (`0..26`)** first, then pulls remaining vehicle capacity from adjacent containers (respecting `pulling_upgrade` if installed, else any adjacent container). Never drops or deletes items on overflow!
+    - Outgoing loading (when dispatching a vehicle): loads from the **Outbound Area (`0..26`)** first, then pulls remaining vehicle capacity from adjacent containers only from permitted faces when a pulling upgrade is installed. Never drops or deletes items on overflow!
+
+#### Departure rules
+
+The station owns the rule, the first-item and last-input clocks, the minimum interval and any unfinished restock request. Missing settings use the original redstone behavior. The new settings never change inventory layout or existing IDs. The manual and network entry points retain their own checks. New automatic dispatches use the normal vehicle, routing, reservation and payment path, with a planned load instead of a synthetic redstone signal.
+
+Restocking uses the loaded receiver's storage and incoming manifests, including return cargo. Each item ID has a lower trigger and an upper target. Battery routes compare buffer FE plus energy in cells in use and in flight against percentages of the receiver buffer. Automatic departures only select full batteries. Quantities are bounded by the selected vehicle and fitting inventory.
+
+A pickup request travels with the flight. The other station must target the origin. The return uses its original fare, bay reservation and transit ID. Empty cells return to the charging bank, other freight to storage. When no discharge sockets are free, a paired delivery can exchange cells with spent ones on touchdown. The flight retains unaccepted cargo and retries at home.
 
 ### 2.2 Waterway System: Smart Port & Electric Smart Cargo Boat
 - **Placement**: `trera:smart_port` has horizontal facing (`HORIZONTAL_FACING`). Should be placed adjacent to water (front facing water; auto-detects water dock cell in front first, falling back to any horizontal adjacent water cell).
@@ -108,7 +116,7 @@ Mod ID: `trera` · Root Package: `com.transitera.trera` · Version: `4.0.0`
   1. Target Smart Port set (via GUI station list or manual X/Y/Z coordinates) and exists in same dimension.
   2. Docked Electric Smart Cargo Boat available at origin port berth (not currently occupied in transit).
   3. **Water connectivity verified**: continuous navigable water path between origin port berth and target port berth. (A* search over water blocks; supports 1-block canals and open water with bank-clearance preference; caches waypoint path in `LogisticsSavedData`; probes/temporarily checks intermediate chunks only when computing a new or invalidated route).
-  4. **Redstone trigger active** (high signal by default; inverted if `mhera:redstone_inverter_upgrade` installed).
+  4. Manual dispatch, a satisfied schedule or an active redstone trigger in redstone mode.
   5. **Energy available**:
      - One-way (`autoReturn == false`): **12,000 FE** OR **2× `mhera:single_use_battery`**.
      - Round-trip (`autoReturn == true`): **24,000 FE** OR **4× `mhera:single_use_battery`** (doubled, paid at departure so return trip is prepaid!).
@@ -144,7 +152,7 @@ Mod ID: `trera` · Root Package: `com.transitera.trera` · Version: `4.0.0`
      A cross-dimensional flight requires a Dimension Rift Upgrade and an RF Chip at the origin. Each leg costs twice the third band, independent of coordinates. The departure climb takes 48 ticks, followed by 12 ticks of hovering and 36 ticks of descent at the destination. The receiving station pays for automatic return.
   2. Target Cargo Station set and has **at least 1 free drone bay** (strictly checking `parked + inboundReserved < 6`, reserving the bay atomically on launch!).
   3. At least 1 ready drone parked in origin station's 6 bays.
-  4. Redstone trigger active (respecting `redstone_inverter_upgrade`) or manual dispatch trigger.
+  4. Manual dispatch, a satisfied schedule or an active redstone trigger in redstone mode.
   5. Origin station has required energy (FE or single-use batteries according to priority toggle).
 - **Auto-Return (Target-Side Return Payment)**:
   - Outbound trip is paid by Origin Station on launch.

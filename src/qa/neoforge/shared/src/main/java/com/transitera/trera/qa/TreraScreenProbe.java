@@ -37,6 +37,7 @@ public final class TreraScreenProbe {
         if (!(screen instanceof AbstractLogisticsScreen<?> ls)) {
             return;
         }
+        out.addProperty("remoteStation", ls.getMenu().isRemoteMode());
         List<EditBox> edits = editBoxes(screen);
         List<Button> btns = buttons(screen);
         if (ls.getMenu().showsAccessPanel()) {
@@ -71,6 +72,7 @@ public final class TreraScreenProbe {
             out.addProperty("syncTargetPos",
                     sync.targetPos().getX() + "," + sync.targetPos().getY() + "," + sync.targetPos().getZ());
             out.addProperty("syncStatusKey", sync.statusKey());
+            out.addProperty("dispatchRules", sync.dispatchRules());
             out.addProperty("syncChunkLoader", sync.chunkLoaderActive());
             out.addProperty("syncVehicleReady", sync.vehicleReady());
             out.addProperty("syncReadyVehicleCount", sync.readyVehicleCount());
@@ -92,6 +94,12 @@ public final class TreraScreenProbe {
     }
 
     public static void clickButton(Screen screen, String which) {
+        if (which.equals("terminal_connect") && screen instanceof com.transitera.trera.client.OperationTerminalScreen) {
+            Button connect = buttons(screen).get(1);
+            if (!connect.active || !connect.visible) throw new IllegalStateException("No online station");
+            QaClientPlatform.pressButton(connect);
+            return;
+        }
         if (!(screen instanceof AbstractLogisticsScreen<?>)) {
             throw new IllegalStateException("Not an AbstractLogisticsScreen: " + screen);
         }
@@ -119,6 +127,12 @@ public final class TreraScreenProbe {
             case "toggle_priority" -> 5;
             case "dispatch" -> 6;
             case "swap" -> 7;
+            case "terminal_back" -> 8;
+            case "schedule" -> btns.size() - 6;
+            case "schedule_prev" -> btns.size() - 5;
+            case "schedule_next" -> btns.size() - 3;
+            case "schedule_pickup" -> btns.size() - 2;
+            case "schedule_apply" -> btns.size() - 1;
             default -> throw new IllegalArgumentException("Unknown GUI button: " + which);
         };
         QaClientPlatform.pressButton(btns.get(idx));

@@ -34,6 +34,9 @@ public record S2CStationSyncPacket(
         int rfRange,
         String targetDimension,
         String statusKey,
+        String dispatchRules,
+        int dispatchProgress,
+        int dispatchSeconds,
         List<TargetSummary> targets
 ) {
 
@@ -77,6 +80,9 @@ public record S2CStationSyncPacket(
         buf.writeUtf(targetDimension, 256);
         buf.writeUtf(statusKey, 128);
 
+        buf.writeUtf(dispatchRules, 64);
+        buf.writeVarInt(dispatchProgress);
+        buf.writeVarInt(dispatchSeconds);
         int count = Math.min(targets.size(), 256);
         buf.writeVarInt(count);
         for (int i = 0; i < count; i++) {
@@ -111,6 +117,9 @@ public record S2CStationSyncPacket(
         String targetDimension = buf.readUtf(256);
         String statusKey = buf.readUtf(128);
 
+        String rules = buf.readUtf(64);
+        int progress = buf.readVarInt();
+        int seconds = buf.readVarInt();
         int count = Math.min(Math.max(0, buf.readVarInt()), 256);
         List<TargetSummary> targets = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
@@ -143,6 +152,7 @@ public record S2CStationSyncPacket(
                 rfRange,
                 targetDimension,
                 statusKey,
+                rules, progress, seconds,
                 targets
         );
     }

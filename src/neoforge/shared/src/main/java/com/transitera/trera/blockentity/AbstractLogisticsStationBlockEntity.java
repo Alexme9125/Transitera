@@ -31,6 +31,7 @@ import com.transitera.trera.world.BatteryBays;
 import com.transitera.trera.world.DroneLinks;
 import com.transitera.trera.world.LogisticsLevelManager;
 import com.transitera.trera.world.LogisticsSavedData;
+import com.transitera.trera.world.StationAutomation;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
@@ -68,7 +69,28 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
  * </ul>
  */
 public abstract class AbstractLogisticsStationBlockEntity extends TreraStationBlockEntityBase
-        implements MenuProvider, WorldlyContainer, RemoteStationTarget {
+        implements MenuProvider, WorldlyContainer, RemoteStationTarget, StationAutomation.Station {
+    protected final StationAutomation automation = new StationAutomation(this);
+
+    public final StationAutomation automation() {
+        return automation;
+    }
+
+    @Override
+    public boolean matchesCargo(ItemStack a, ItemStack b) {
+        return ItemStack.isSameItemSameComponents(a, b);
+    }
+
+    @Override
+    public List<ItemStack> deliverGoods(ServerLevel level, List<ItemStack> cargo) {
+        return receiveIncomingCargo(level, cargo);
+    }
+
+    @Override
+    public List<ItemStack> collectGoods(ServerLevel level, int slots) {
+        if (slots <= 0) return List.of();
+        return loadOutgoingCargo(level, slots);
+    }
 
     /** Shared {@code active} blockstate property used by both Smart Port and Cargo Station. */
     public static final BooleanProperty ACTIVE = BooleanProperty.create("active");
@@ -266,14 +288,14 @@ public abstract class AbstractLogisticsStationBlockEntity extends TreraStationBl
         tickAdjacentContainerIo(level);
 
         // 3. Redstone trigger evaluation (respecting mhera:redstone_inverter_upgrade)
-        boolean redstoneTriggered = isRedstoneTriggered(level);
+        boolean redstoneTriggered = automation.redstone() && isRedstoneTriggered(level);
         boolean risingEdge = redstoneTriggered && !lastRedstoneActive;
         lastRedstoneActive = redstoneTriggered;
 
         if (dispatchCooldown > 0) {
             dispatchCooldown--;
         }
-        tickPower(level, redstoneTriggered);
+        tickPower(level, redstoneTriggered || automation.scheduled());
         tickStationLogic(level, redstoneTriggered, risingEdge);
 
         // 4. Sync ACTIVE blockstate property for block texture feedback
@@ -287,7 +309,7 @@ public abstract class AbstractLogisticsStationBlockEntity extends TreraStationBl
     /** Called immediately when a neighbor block changes (fast redstone reaction). */
     public final void onRedstoneUpdate(ServerLevel level) {
         refreshUpgrades();
-        boolean triggered = isRedstoneTriggered(level);
+        boolean triggered = automation.redstone() && isRedstoneTriggered(level);
         if (triggered && !lastRedstoneActive && dispatchCooldown <= 0) {
             lastRedstoneActive = true;
             tickStationLogic(level, true, true);
@@ -1020,6 +1042,7 @@ public abstract class AbstractLogisticsStationBlockEntity extends TreraStationBl
         targetDimension = nextDimension;
         this.targetPos = next;
         if (changed) {
+            automation.reset();
             onTargetChanged();
         }
         setStatusKey("status.trera.target_updated");
@@ -1053,6 +1076,7 @@ public abstract class AbstractLogisticsStationBlockEntity extends TreraStationBl
     }
 
     public void setStatusKey(String statusKey) {
+        if (java.util.Objects.equals(this.statusKey, statusKey)) return;
         this.statusKey = statusKey == null ? "status.trera.ready" : statusKey;
         setChanged();
     }
@@ -1080,6 +1104,9 @@ public abstract class AbstractLogisticsStationBlockEntity extends TreraStationBl
     protected void saveStationTag(CompoundTag tag) {
         tag.putInt("layoutVersion", LAYOUT_VERSION);
         tag.putLong("fe", storedFe);
+        tag.putString("dispatchRules", automation.rules().encode());
+        tag.putString("dispatchTimers", automation.timers());
+        tag.putString("dispatchRefill", automation.pendingStock());
         tag.putString("name", stationName);
         if (targetPos != null) {
             tag.putBoolean("hasTarget", true);
@@ -1101,6 +1128,9 @@ public abstract class AbstractLogisticsStationBlockEntity extends TreraStationBl
         }
         refreshUpgrades();
         storedFe = Math.max(0L, TreraNbt.getLong(tag, "fe", 0L));
+        automation.restore(TreraNbt.getString(tag, "dispatchRules", ""),
+                TreraNbt.getString(tag, "dispatchTimers", ""),
+                TreraNbt.getString(tag, "dispatchRefill", ""));
         stationName = TreraNbt.getString(tag, "name", "");
         targetDimension = TreraNbt.getString(tag, "targetDimension", "");
         if (TreraNbt.getBoolean(tag, "hasTarget", false)) {

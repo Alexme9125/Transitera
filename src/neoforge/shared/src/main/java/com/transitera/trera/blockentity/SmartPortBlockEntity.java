@@ -20,6 +20,7 @@ import com.transitera.trera.platform.TreraNative;
 import com.transitera.trera.world.LevelWaterGrid;
 import com.transitera.trera.world.LogisticsLevelManager;
 import com.transitera.trera.world.LogisticsSavedData;
+import com.transitera.trera.world.StationAutomation;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -288,6 +289,17 @@ public final class SmartPortBlockEntity extends AbstractLogisticsStationBlockEnt
         if (!hadDockedBoat && hasDockedBoatNow) {
             resetDispatchCooldown();
         }
+        if (automation.due(level.getGameTime())) {
+            ElectricCargoBoatEntity docked = findDockedBoat(level).orElse(null);
+            int capacity = docked == null ? 0 :
+                    TransiteraApi.vehicles().fromVehicleKind(VehicleKind.ELECTRIC_CARGO_BOAT).cargoSlots();
+            StationAutomation.Plan plan = automation.plan(level, capacity, docked,
+                    LogisticsLevelManager::getData);
+            if (plan != null && canAttemptAutoDispatch()) {
+                var result = dispatchScheduled(level, false, false, plan);
+                setDispatchCooldown(result.isSuccess() ? 20 : 40);
+            }
+        }
         if (redstoneTriggered && (redstoneRisingEdge || canAttemptAutoDispatch())) {
             VirtualTransitEngine.DispatchResult res = tryDispatch(level, false);
             setDispatchCooldown(res.isSuccess() ? 20 : 40);
@@ -340,6 +352,13 @@ public final class SmartPortBlockEntity extends AbstractLogisticsStationBlockEnt
             boolean manual,
             boolean remoteTriggered
     ) {
+        return dispatchScheduled(level, manual, remoteTriggered, null);
+    }
+
+    private VirtualTransitEngine.DispatchResult dispatchScheduled(
+            ServerLevel level, boolean manual, boolean remoteTriggered,
+            StationAutomation.Plan plan
+    ) {
         refreshUpgrades();
         refreshWaterBerth(level);
 
@@ -361,7 +380,7 @@ public final class SmartPortBlockEntity extends AbstractLogisticsStationBlockEnt
             setStatusKey(DispatchFailure.TARGET_NOT_FOUND.translationKey());
             return VirtualTransitEngine.DispatchResult.fail(DispatchFailure.TARGET_NOT_FOUND);
         }
-        boolean triggerActive = manual || isRedstoneTriggered(level);
+        boolean triggerActive = plan != null || manual || isRedstoneTriggered(level);
         if (!triggerActive) {
             setStatusKey(DispatchFailure.REDSTONE_INACTIVE.translationKey());
             return VirtualTransitEngine.DispatchResult.fail(DispatchFailure.REDSTONE_INACTIVE);
@@ -436,6 +455,7 @@ public final class SmartPortBlockEntity extends AbstractLogisticsStationBlockEnt
         }
 
         // Commit energy payment
+        automation.departed(level, result.transit());
         applyPayment(result.payment());
 
         // Load cargo: keep existing items in boat's hold + pull remaining capacity from buffer & adjacent containers
@@ -443,7 +463,7 @@ public final class SmartPortBlockEntity extends AbstractLogisticsStationBlockEnt
         List<ItemStack> boatExisting = boat.drainAllCargo();
         int remainingSlots = Math.max(0, boatCargoSlots - boatExisting.size());
         List<ItemStack> loadedFromStation = remainingSlots > 0
-                ? loadOutgoingCargo(level, remainingSlots)
+                ? (plan == null ? loadOutgoingCargo(level, remainingSlots) : plan.take(this, level, remainingSlots))
                 : List.of();
         List<ItemStack> totalCargo = new ArrayList<>(boatExisting.size() + loadedFromStation.size());
         totalCargo.addAll(boatExisting);
@@ -647,6 +667,7 @@ public final class SmartPortBlockEntity extends AbstractLogisticsStationBlockEnt
                 boatDocked ? 1 : 0,
                 0,
                 "",
+                automation.rules().encode(), automation.progress(), automation.seconds(),
                 infos
         );
     }
