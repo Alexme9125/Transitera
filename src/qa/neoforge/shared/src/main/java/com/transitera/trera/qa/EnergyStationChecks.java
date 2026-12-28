@@ -256,6 +256,8 @@ final class EnergyStationChecks {
         FeFixture.set(supply, 3200);
         supply.setTargetPos(DEMAND_TEST);
         demand.setTargetPos(SUPPLY_TEST);
+        var landing = LogisticsLevelManager.getData(level);
+        landing.removeCargo(ScheduleChecks.verifyExchange(level, demand, landing, battery(40000), battery(0)));
         supply.setAutoReturn(true);
         supply.setItem(0, battery(40000));
         supply.setItem(1, battery(40000));

@@ -65,10 +65,11 @@ public final class ReturnFreight {
         return true;
     }
 
-    public static boolean ready(ServerLevel level, TransitRecord flight, long fare) {
+    public static boolean ready(ServerLevel level, TransitRecord flight, Manifests landing, long fare) {
         Station station = partner(level, flight);
         if (station == null) return true;
-        int empty = 0;
+        // exchange() has already moved spent cells out of the bank, one per cargo slot.
+        int empty = landing.freight(flight.id()).size();
         boolean charging = false;
         for (int i = station.bankSize(); i < 2 * station.bankSize(); i++) {
             ItemStack stack = station.getItem(i);

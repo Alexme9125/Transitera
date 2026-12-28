@@ -574,7 +574,7 @@ public final class LogisticsLevelManager {
 
             @Override
             public boolean readyForReturn(TransitRecord transit, EnergyCost fare) {
-                return ReturnFreight.ready(level, transit, fare.feCost());
+                return ReturnFreight.ready(level, transit, data, fare.feCost());
             }
 
             @Override

@@ -1,6 +1,16 @@
 package com.transitera.trera.qa;
 
+import com.transitera.trera.core.BlockPos3i;
+import com.transitera.trera.core.DispatchRules.ReturnLoad;
+import com.transitera.trera.core.TransitRecord;
+import com.transitera.trera.core.Vec3d;
+import com.transitera.trera.core.VehicleKind;
+import com.transitera.trera.world.ReturnFreight;
+import com.transitera.trera.world.StationAutomation.Manifests;
 import com.transitera.trera.world.StationAutomation.Station;
+import java.util.Collections;
+import java.util.List;
+import java.util.UUID;
 import java.util.function.Function;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -64,6 +74,35 @@ final class ScheduleChecks {
                 throw new AssertionError("Invalid fixture for " + MODES[i]);
             }
         }
+    }
+
+    /** An exchange can fill the return hold before any newly delivered cell discharges. */
+    static UUID verifyExchange(ServerLevel level, Station station, Manifests data,
+                               ItemStack charged, ItemStack spent) {
+        BlockPos from = station.getTargetPos(), to = station.getBlockPos();
+        var flight = new TransitRecord(UUID.randomUUID(), VehicleKind.STANDARD_DRONE,
+                new BlockPos3i(from.getX(), from.getY(), from.getZ()),
+                new BlockPos3i(to.getX(), to.getY(), to.getZ()), 0, 0, true, false,
+                List.of(new Vec3d(to.getX(), to.getY(), to.getZ())), 1, false, 0, 0);
+        flight.setPickup(ReturnLoad.WAIT_EMPTY);
+        int slots = flight.vehicleKind().cargoSlots();
+        for (int i = 0; i < station.bankSize(); i++) {
+            station.setItem(station.bankSize() + i, (i < slots ? spent : charged).copy());
+        }
+        if (!ReturnFreight.exchange(level, flight, data, Collections.nCopies(slots, charged))
+                || data.freight(flight.id()).size() != slots
+                || !ReturnFreight.ready(level, flight, data, 3200)) {
+            throw new AssertionError("Full return hold blocked after exchanging spent cells");
+        }
+        data.freight(flight.id(), Collections.nCopies(slots - 1, spent));
+        if (ReturnFreight.ready(level, flight, data, 3200)) {
+            throw new AssertionError("Partial return hold left before discharge");
+        }
+        station.setItem(station.bankSize(), spent.copy());
+        if (!ReturnFreight.ready(level, flight, data, 3200)) {
+            throw new AssertionError("Spent cells in the hold and bank must count together");
+        }
+        return flight.id();
     }
 
     static boolean verify(ServerLevel level, BlockPos reference) {
