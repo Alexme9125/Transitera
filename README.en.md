@@ -71,15 +71,15 @@ Use the mode button at the bottom left of a station or its remote Operation Term
 
 - JDK 17 for Forge 1.19.2 and 1.20.1, JDK 21 for core unit tests and NeoForge 1.21.1, and JDK 25 for NeoForge 26.1.2 and 26.2.
 - Python 3, invoked during the build via `src/datagen/generate_resources.py` to generate models, recipes, and loot tables.
-- Machinera 4.1.0 JARs placed in `.mhera-deps/` at the repository root (pass `-Pmnera_common_jar=../Monetera/src/common/build/libs/common-4.1.0.jar` if compiling against a specific local Monetera API JAR).
+- Machinera 4.2.0 JARs placed in `.mhera-deps/` at the repository root (pass `-Pmnera_common_jar=../Monetera/src/common/build/libs/common-4.2.0.jar` if compiling against a specific local Monetera API JAR).
 
 ```text
 .mhera-deps/
-├── mhera-forge-1.19.2-4.1.0.jar
-├── mhera-forge-1.20.1-4.1.0.jar
-├── mhera-neoforge-1.21.1-4.1.0.jar
-├── mhera-neoforge-26.1.2-4.1.0.jar
-└── mhera-neoforge-26.2-4.1.0.jar
+├── mhera-forge-1.19.2-4.2.0.jar
+├── mhera-forge-1.20.1-4.2.0.jar
+├── mhera-neoforge-1.21.1-4.2.0.jar
+├── mhera-neoforge-26.1.2-4.2.0.jar
+└── mhera-neoforge-26.2-4.2.0.jar
 ```
 
 ### Build and verification commands

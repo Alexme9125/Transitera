@@ -67,15 +67,15 @@
 
 - JDK：Forge 1.19.2 与 1.20.1 使用 JDK 17，核心单测与 NeoForge 1.21.1 使用 JDK 21，NeoForge 26.1.2 与 26.2 使用 JDK 25。
 - Python 3：构建过程中自动调用 `src/datagen/generate_resources.py` 生成各端模型、配方与战利品表。
-- 机电纪元依赖：先构建机电纪元 4.1.0，将下列五个平台 JAR 放入本仓根目录的 `.mhera-deps/`（如需固定经贸纪元编译期接口，可附加 `-Pmnera_common_jar=../Monetera/src/common/build/libs/common-4.1.0.jar`）。
+- 机电纪元依赖：先构建机电纪元 4.2.0，将下列五个平台 JAR 放入本仓根目录的 `.mhera-deps/`（如需固定经贸纪元编译期接口，可附加 `-Pmnera_common_jar=../Monetera/src/common/build/libs/common-4.2.0.jar`）。
 
 ```text
 .mhera-deps/
-├── mhera-forge-1.19.2-4.1.0.jar
-├── mhera-forge-1.20.1-4.1.0.jar
-├── mhera-neoforge-1.21.1-4.1.0.jar
-├── mhera-neoforge-26.1.2-4.1.0.jar
-└── mhera-neoforge-26.2-4.1.0.jar
+├── mhera-forge-1.19.2-4.2.0.jar
+├── mhera-forge-1.20.1-4.2.0.jar
+├── mhera-neoforge-1.21.1-4.2.0.jar
+├── mhera-neoforge-26.1.2-4.2.0.jar
+└── mhera-neoforge-26.2-4.2.0.jar
 ```
 
 ### 构建与校验命令
